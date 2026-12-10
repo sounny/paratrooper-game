@@ -1,816 +1,3645 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Paratrooper: Stick the Landing — Open Arcade</title>
-<meta name="description" content="A 2D paratrooper game. Exit the aircraft, ride the wind, stick the landing on the drop zone. Zero tracking, zero ads, works offline.">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<style>
-  :root{
-    --ink:#1d2a1e;
-    --paper:#f7f3e8;
-    --olive:#5a6636;
-    --olive-dark:#3f4a24;
-    --sky:#79b5e0;
-    --accent:#e8641e;
-    --gold:#f2b705;
-  }
-  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%}
-  body{
-    background:#22303f;
-    font-family:"Arial Rounded MT Bold","Helvetica Rounded",ui-rounded,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
-    color:var(--ink);
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    min-height:100vh;padding:10px;gap:8px;overflow:hidden;
-    user-select:none;-webkit-user-select:none;touch-action:none;
-  }
-  #wrap{width:min(98vw,1060px)}
-  #frame{
-    background:var(--paper);
-    border-radius:18px;
-    padding:10px 10px 6px;
-    box-shadow:0 18px 50px rgba(0,0,0,.45), inset 0 0 0 3px #d8d0ba;
-  }
-  header{display:flex;align-items:baseline;justify-content:space-between;padding:2px 6px 8px;gap:8px;flex-wrap:wrap}
-  header h1{font-size:clamp(17px,3.2vw,26px);letter-spacing:.5px;color:var(--olive-dark)}
-  header h1 .alt{color:var(--accent)}
-  header .motto{font-size:clamp(10px,1.8vw,13px);color:#7a7462;letter-spacing:1.5px;text-transform:uppercase}
-  #stage{position:relative;border-radius:12px;overflow:hidden;background:var(--sky);box-shadow:inset 0 0 0 3px rgba(29,42,30,.25)}
-  canvas{display:block;width:100%;height:auto}
-  #touch{
-    display:none;justify-content:space-between;gap:8px;padding-top:8px;
-  }
-  #touch .cluster{display:flex;gap:8px}
-  .tbtn{
-    font:inherit;font-weight:bold;font-size:15px;color:var(--paper);
-    background:var(--olive);border:none;border-radius:12px;padding:14px 18px;
-    box-shadow:0 4px 0 var(--olive-dark);cursor:pointer;touch-action:none;
-  }
-  .tbtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--olive-dark)}
-  .tbtn.go{background:var(--accent);box-shadow:0 4px 0 #a03f0d}
-  .tbtn.go:active{box-shadow:0 1px 0 #a03f0d}
-  @media (pointer:coarse){ #touch{display:flex} }
-  footer{
-    width:min(98vw,1060px);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;
-    color:#b9c6d4;font-size:12px;padding:0 4px;
-  }
-  footer .keys{opacity:.85}
-  kbd{background:#33465c;border-radius:4px;padding:1px 6px;font-family:inherit;color:#eaf2f9;border-bottom:2px solid #182635}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Paratrooper: Stick the Landing</title>
+  <style>
+    :root {
+      --font-display: ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --ink: #182532;
+      --ink-soft: #44596d;
+      --panel: rgba(255, 255, 255, 0.94);
+      --panel-border: rgba(24, 37, 50, 0.12);
+      --olive: #4c6438;
+      --olive-dark: #354726;
+      --gold: #f2b705;
+      --gold-deep: #c98a00;
+      --emerald: #1ea866;
+      --emerald-dark: #147c4a;
+      --sky: #3fa0e8;
+      --coral: #e85d4a;
+      --shadow-lg: 0 18px 42px rgba(15, 28, 42, 0.22);
+      --shadow-sm: 0 6px 16px rgba(15, 28, 42, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #4ea9e8;
+      font-family: var(--font-body);
+      color: var(--ink);
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* ---------------- HUD ---------------- */
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 16px;
+      z-index: 10;
+    }
+
+    .hud.hidden {
+      display: none;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: rgba(255, 255, 255, 0.9);
+      border: 2px solid rgba(24, 37, 50, 0.1);
+      border-radius: 16px;
+      padding: 7px 13px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(6px);
+    }
+
+    .pill.dark {
+      background: rgba(18, 28, 48, 0.84);
+      border-color: rgba(170, 210, 255, 0.22);
+      color: #f0f6ff;
+    }
+
+    .pill.dark .metric-label {
+      color: #9ab5d4;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .metric-label {
+      font-family: var(--font-display);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+
+    .metric-value {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      margin-top: 1px;
+    }
+
+    .descent-tag {
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 900;
+      padding: 3px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .descent-soft {
+      background: #d9f7e7;
+      color: #0f6b3e;
+    }
+
+    .descent-plf {
+      background: #fff1cc;
+      color: #8f5c00;
+    }
+
+    .descent-hard {
+      background: #ffe0db;
+      color: #a82416;
+    }
+
+    .flare-bar-wrap {
+      width: 58px;
+      height: 8px;
+      background: rgba(24, 37, 50, 0.15);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 3px;
+    }
+
+    .pill.dark .flare-bar-wrap {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .flare-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #1ea866, #59d68e);
+      border-radius: 999px;
+      transition: width 60ms linear;
+    }
+
+    .gust-badge {
+      font-family: var(--font-display);
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--gold);
+      color: #3a2600;
+      letter-spacing: 0.05em;
+      display: none;
+    }
+
+    .gust-badge.active {
+      display: inline-block;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      appearance: none;
+      border: 2px solid rgba(24, 37, 50, 0.12);
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink);
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 15px;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      transform: translateY(-1px);
+      background: #ffffff;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.dark {
+      background: rgba(18, 28, 48, 0.86);
+      border-color: rgba(170, 210, 255, 0.25);
+      color: #eef5ff;
+    }
+
+    /* Jumpmaster banner */
+    .jm-banner {
+      align-self: center;
+      margin-top: 6px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: rgba(24, 37, 50, 0.9);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: clamp(14px, 2.3vw, 20px);
+      letter-spacing: 0.05em;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      opacity: 0;
+      transform: translateY(-8px) scale(0.96);
+      transition: opacity 0.2s ease, transform 0.2s ease, background 0.2s ease;
+    }
+
+    .jm-banner.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .jm-banner.green {
+      background: #14854e;
+      border-color: #93f7c4;
+    }
+
+    .jm-light {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #e84b3c;
+      box-shadow: 0 0 12px #ff5a4a;
+      flex-shrink: 0;
+    }
+
+    .jm-banner.green .jm-light {
+      background: #5dff9e;
+      box-shadow: 0 0 16px #5dff9e;
+    }
+
+    /* Touch & on-screen controls */
+    .touch-bar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      width: 100%;
+      padding-bottom: 4px;
+      gap: 12px;
+    }
+
+    .touch-group {
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .ctrl-btn {
+      pointer-events: auto;
+      appearance: none;
+      border: 2px solid rgba(24, 37, 50, 0.16);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--ink);
+      min-width: 66px;
+      height: 54px;
+      padding: 0 14px;
+      border-radius: 18px;
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.05;
+      transition: transform 0.08s ease, background 0.1s ease;
+    }
+
+    .ctrl-btn .ctrl-sub {
+      font-size: 9px;
+      font-weight: 800;
+      opacity: 0.7;
+      margin-top: 2px;
+    }
+
+    .ctrl-btn.active,
+    .ctrl-btn:active {
+      transform: scale(0.94);
+      background: #e2f3ff;
+      border-color: var(--sky);
+    }
+
+    .ctrl-btn.flare-btn.active,
+    .ctrl-btn.flare-btn:active {
+      background: #d5f7e6;
+      border-color: var(--emerald);
+    }
+
+    .ctrl-btn.exit-btn {
+      min-width: 170px;
+      height: 56px;
+      font-size: 16px;
+      background: #e85d4a;
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.35);
+      margin: 0 auto;
+    }
+
+    .ctrl-btn.exit-btn.green-ready {
+      background: #1ea866;
+      box-shadow: 0 0 24px rgba(30, 168, 102, 0.55);
+      animation: pulseGreen 0.85s ease-in-out infinite;
+    }
+
+    @keyframes pulseGreen {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.045); }
+    }
+
+    .touch-hint {
+      align-self: center;
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.8);
+      padding: 5px 12px;
+      border-radius: 999px;
+      color: var(--ink-soft);
+      box-shadow: var(--shadow-sm);
+    }
+
+    @media (hover: hover) and (pointer: fine) and (min-width: 860px) {
+      .touch-group.canopy-controls .ctrl-btn {
+        opacity: 0.72;
+        height: 44px;
+        min-width: 56px;
+      }
+      .touch-group.canopy-controls .ctrl-btn:hover {
+        opacity: 1;
+      }
+    }
+
+    /* ---------------- OVERLAYS ---------------- */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(16, 29, 44, 0.28);
+      backdrop-filter: blur(4px);
+      z-index: 20;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: min(520px, 100%);
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: var(--panel);
+      border: 2px solid var(--panel-border);
+      border-radius: 28px;
+      padding: 24px 26px 22px;
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+    }
+
+    .title-art-wrap {
+      width: 100%;
+      border-radius: 20px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      border: 2px solid rgba(24, 37, 50, 0.08);
+      background: linear-gradient(180deg, #3fa0e8, #bce6ff);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .title-art-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--olive);
+      background: #e8f0df;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(28px, 5vw, 40px);
+      font-weight: 900;
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .subtitle {
+      margin: 5px 0 14px;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--gold-deep);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .lead {
+      margin: 0 auto 16px;
+      max-width: 420px;
+      font-size: 14px;
+      line-height: 1.48;
+      color: var(--ink-soft);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .ctrl-chip {
+      background: #f3f7fa;
+      border: 1.5px solid rgba(24, 37, 50, 0.08);
+      border-radius: 14px;
+      padding: 9px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .kbd {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 900;
+      background: #ffffff;
+      border: 1.5px solid rgba(24, 37, 50, 0.18);
+      border-bottom-width: 3px;
+      border-radius: 8px;
+      padding: 2px 8px;
+      color: var(--ink);
+    }
+
+    .ctrl-chip span:last-child {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+
+    .primary-btn {
+      appearance: none;
+      border: none;
+      width: 100%;
+      padding: 15px 22px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #25bc74, #189658);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 6px 0 var(--emerald-dark), 0 12px 24px rgba(20, 124, 74, 0.28);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 var(--emerald-dark), 0 6px 14px rgba(20, 124, 74, 0.22);
+    }
+
+    .secondary-btn {
+      appearance: none;
+      border: 2px solid rgba(24, 37, 50, 0.14);
+      background: #f5f8fb;
+      color: var(--ink);
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: 16px;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    .motto-foot {
+      margin-top: 14px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+
+    /* Summary & Wings tables */
+    .grade-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      margin: 6px 0 10px;
+    }
+
+    .grade-gold {
+      background: #fff3c4;
+      color: #8a5600;
+    }
+
+    .grade-green {
+      background: #d8f7e6;
+      color: #0e6b3d;
+    }
+
+    .grade-coral {
+      background: #ffe2dc;
+      color: #9e2718;
+    }
+
+    .score-rows {
+      margin: 12px 0 14px;
+      background: #f4f7fa;
+      border-radius: 18px;
+      padding: 10px 16px;
+      text-align: left;
+    }
+
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px dashed rgba(24, 37, 50, 0.1);
+      font-size: 14px;
+    }
+
+    .score-row:last-child {
+      border-bottom: none;
+    }
+
+    .score-row .row-detail {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin-left: 6px;
+      font-weight: 600;
+    }
+
+    .score-row .row-pts {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--olive-dark);
+    }
+
+    .score-total-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1e2f40;
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      font-family: var(--font-display);
+    }
+
+    .score-total-bar .big-num {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .flavor-quote {
+      margin: 0 0 16px;
+      font-size: 13.5px;
+      font-style: italic;
+      color: var(--ink-soft);
+      line-height: 1.45;
+    }
+
+    .wings-emblem {
+      margin: 2px auto 10px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .jump-log {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin: 12px 0 16px;
+    }
+
+    .jump-log-cell {
+      background: #f3f7fa;
+      border: 1.5px solid rgba(24, 37, 50, 0.08);
+      border-radius: 12px;
+      padding: 7px 4px;
+      font-family: var(--font-display);
+    }
+
+    .jump-log-cell .jnum {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--ink-soft);
+    }
+
+    .jump-log-cell .jpts {
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--ink);
+      margin: 2px 0;
+    }
+
+    .jump-log-cell .jring {
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--olive);
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 560px) {
+      .hud { padding: 10px 10px; }
+      .pill { padding: 5px 9px; border-radius: 12px; gap: 7px; }
+      .metric-value { font-size: 14px; }
+      .card { padding: 18px 16px; border-radius: 22px; }
+      .controls-grid { gap: 6px; }
+      .jump-log { gap: 4px; }
+    }
+  </style>
 </head>
 <body>
-<div id="wrap">
-  <div id="frame">
-    <header>
-      <h1>PARATROOPER <span class="alt">· STICK THE LANDING</span></h1>
-      <div class="motto">Airborne All The Way</div>
-    </header>
-    <div id="stage">
-      <canvas id="game" width="960" height="540"></canvas>
-    </div>
-    <div id="touch">
-      <div class="cluster">
-        <button class="tbtn" id="btnLeft" aria-label="Steer left">&#9664; SLIP</button>
-        <button class="tbtn" id="btnRight" aria-label="Steer right">SLIP &#9654;</button>
+  <canvas id="gameCanvas" aria-label="Paratrooper: Stick the Landing game canvas"></canvas>
+
+  <!-- In-Game HUD -->
+  <div class="hud hidden" id="hud">
+    <div>
+      <div class="hud-top">
+        <div class="hud-cluster">
+          <div class="pill" id="pillJump">
+            <div class="metric">
+              <span class="metric-label" id="hudJumpLabel">JUMP 1 / 5</span>
+              <span class="metric-value" id="hudJumpName">Ground Week</span>
+            </div>
+          </div>
+          <div class="pill" id="pillScore">
+            <div class="metric">
+              <span class="metric-label">SCORE</span>
+              <span class="metric-value" id="hudScore">0</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">SUPPLIES</span>
+              <span class="metric-value" id="hudSupplies">0/2</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-cluster">
+          <div class="pill" id="pillFlight">
+            <div class="metric">
+              <span class="metric-label">ALT AGL</span>
+              <span class="metric-value" id="hudAlt">1,250 ft</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">DESCENT</span>
+              <span class="descent-tag descent-plf" id="hudDescent">READY</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">FLARE</span>
+              <div class="flare-bar-wrap">
+                <div class="flare-bar-fill" id="hudFlareFill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pill" id="pillWind">
+            <div class="metric">
+              <span class="metric-label">WIND <span class="gust-badge" id="hudGust">GUST</span></span>
+              <span class="metric-value" id="hudWind">6 kt →</span>
+            </div>
+          </div>
+
+          <button class="icon-btn" id="btnMute" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+          <button class="icon-btn" id="btnPause" title="Pause (P)" aria-label="Pause Game">⏸</button>
+        </div>
       </div>
-      <div class="cluster">
-        <button class="tbtn" id="btnFlare" aria-label="Flare">FLARE</button>
-        <button class="tbtn go" id="btnGo" aria-label="Jump or confirm">GO!</button>
+
+      <div class="jm-banner" id="jmBanner" role="status" aria-live="polite">
+        <span class="jm-light"></span>
+        <span id="jmText">STAND UP!</span>
+      </div>
+    </div>
+
+    <div class="touch-bar" id="touchBar">
+      <div class="touch-group canopy-controls" id="touchLeftGroup">
+        <button class="ctrl-btn" id="btnSlipLeft" aria-label="Slip Left">◀<span class="ctrl-sub">SLIP L</span></button>
+        <button class="ctrl-btn" id="btnSlipRight" aria-label="Slip Right">▶<span class="ctrl-sub">SLIP R</span></button>
+      </div>
+
+      <button class="ctrl-btn exit-btn" id="btnExit" style="display:none;">EXIT DOOR (SPACE)</button>
+
+      <div class="touch-group canopy-controls" id="touchRightGroup">
+        <button class="ctrl-btn" id="btnDive" aria-label="Dive Faster">▲<span class="ctrl-sub">DIVE</span></button>
+        <button class="ctrl-btn flare-btn" id="btnFlare" aria-label="Flare Canopy">▼<span class="ctrl-sub">FLARE</span></button>
       </div>
     </div>
   </div>
-</div>
-<footer>
-  <div>An Open Arcade game &middot; Zero tracking &middot; Zero ads &middot; Works offline</div>
-  <div class="keys"><kbd>&#8592;</kbd><kbd>&#8594;</kbd> steer &middot; <kbd>&#8595;</kbd> flare &middot; <kbd>&#8593;</kbd> slip &middot; <kbd>Space</kbd> jump &middot; <kbd>M</kbd> sound</div>
-  <div>Blue skies and soft landings.</div>
-</footer>
 
-<script>
-"use strict";
-/* ============================================================
-   PARATROOPER: STICK THE LANDING
-   A 2D airborne game in the Open Arcade spirit.
-   - Single file. No network calls. No tracking. No storage.
-   - Exit a C-130 on a static line, steer your round canopy
-     through wind layers and cloud turbulence, stay on the
-     glide corridor, grab supply bundles, and stick the
-     landing on the DZ. Five jumps to earn your wings.
-   ============================================================ */
+  <!-- Title Screen Overlay -->
+  <div class="overlay" id="titleOverlay">
+    <div class="card">
+      <div class="title-art-wrap" aria-hidden="true">
+        <svg class="title-art-svg" viewBox="0 0 480 185" role="img">
+          <defs>
+            <linearGradient id="taSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#298ce0"/>
+              <stop offset="65%" stop-color="#77c7fa"/>
+              <stop offset="100%" stop-color="#d4f0ff"/>
+            </linearGradient>
+          </defs>
+          <rect width="480" height="185" fill="url(#taSky)"/>
+          <!-- Sun -->
+          <circle cx="412" cy="40" r="34" fill="#fff5be" opacity="0.35"/>
+          <circle cx="412" cy="40" r="19" fill="#fff4b5"/>
+          <!-- Fluffy Clouds -->
+          <g fill="#ffffff" opacity="0.92">
+            <ellipse cx="78" cy="54" rx="34" ry="13"/>
+            <circle cx="66" cy="48" r="14"/>
+            <circle cx="86" cy="46" r="16"/>
+            <ellipse cx="370" cy="82" rx="40" ry="14"/>
+            <circle cx="354" cy="76" r="15"/>
+            <circle cx="378" cy="73" r="17"/>
+          </g>
+          <!-- Distant C-130 -->
+          <g transform="translate(116, 36) scale(0.75)">
+            <path d="M-38,-2 L-50,-22 L-40,-22 L-26,-3 Z" fill="#67786a"/>
+            <rect x="-44" y="-8" width="88" height="16" rx="8" fill="#7d8f7e"/>
+            <rect x="28" y="-5" width="11" height="5" rx="2" fill="#22384c"/>
+            <rect x="-12" y="-11" width="28" height="5" rx="2" fill="#5e7060"/>
+            <circle cx="-24" cy="-5" r="2.6" fill="#46ff96"/>
+          </g>
+          <!-- Rolling Hills & Ground -->
+          <path d="M0,145 Q110,118 235,140 T480,132 L480,185 L0,185 Z" fill="#6fb078"/>
+          <rect x="0" y="150" width="480" height="35" fill="#479b4d"/>
+          <rect x="0" y="148" width="480" height="5" fill="#63bd60"/>
+          <!-- Pine Trees Left & Right -->
+          <g fill="#255c2e">
+            <polygon points="36,120 22,152 50,152"/>
+            <polygon points="62,126 50,152 74,152"/>
+            <polygon points="418,122 404,152 432,152"/>
+            <polygon points="446,118 432,152 460,152"/>
+          </g>
+          <!-- Drop Zone Rings -->
+          <ellipse cx="242" cy="164" rx="76" ry="12" fill="#71ca66" stroke="#ffffff" stroke-width="2.5"/>
+          <ellipse cx="242" cy="164" rx="44" ry="7.5" fill="#92de7e" stroke="#f2b705" stroke-width="2.2"/>
+          <ellipse cx="242" cy="164" rx="18" ry="4" fill="#f2b705"/>
+          <ellipse cx="242" cy="164" rx="7" ry="1.8" fill="#ffffff"/>
+          <!-- Windsock -->
+          <line x1="336" y1="154" x2="336" y2="122" stroke="#4d6070" stroke-width="2.6" stroke-linecap="round"/>
+          <polygon points="336,124 344,125 344,132 336,133" fill="#ff682e"/>
+          <polygon points="344,125 352,126 352,131 344,132" fill="#ffffff"/>
+          <polygon points="352,126 360,127 360,130.5 352,131" fill="#ff682e"/>
+          <!-- Dashed Gold Glide Corridor Hint -->
+          <path d="M168,66 L192,152 M312,66 L292,152" stroke="#ffd24d" stroke-width="2" stroke-dasharray="6 5" opacity="0.72"/>
+          <!-- Foreground Olive Round Canopy Paratrooper -->
+          <g transform="translate(242, 114) rotate(-5)">
+            <g stroke="#2c3d22" stroke-width="1.3">
+              <line x1="-36" y1="-44" x2="-4" y2="-16"/>
+              <line x1="-18" y1="-44" x2="-2" y2="-16"/>
+              <line x1="0" y1="-44" x2="0" y2="-16"/>
+              <line x1="18" y1="-44" x2="2" y2="-16"/>
+              <line x1="36" y1="-44" x2="4" y2="-16"/>
+            </g>
+            <ellipse cx="0" cy="-43" rx="39" ry="5" fill="#2f4122"/>
+            <path d="M-39,-43 C-39,-82 39,-82 39,-43 Z" fill="#567040" stroke="#354826" stroke-width="2"/>
+            <path d="M-16,-43 C-12,-76 6,-76 8,-43 Z" fill="#ffffff" opacity="0.18"/>
+            <!-- Trooper -->
+            <rect x="-5" y="-10" width="4.4" height="10" rx="2" fill="#2c3825"/>
+            <rect x="0.6" y="-10" width="4.4" height="10" rx="2" fill="#2c3825"/>
+            <rect x="-6.5" y="-20" width="13" height="11" rx="3.5" fill="#566e43"/>
+            <rect x="-4" y="-15.5" width="8" height="5" rx="1.5" fill="#d4be8a"/>
+            <circle cx="0" cy="-24" r="4.4" fill="#f2c6a0"/>
+            <path d="M-5.2,-25 A5.2,5.2 0 0,1 5.2,-25 Z" fill="#3f5430"/>
+          </g>
+        </svg>
+      </div>
 
-const W = 960, H = 540;
-const GROUND_Y = 486;              // top of the ground
-const EXIT_ALT_FT = 1250;          // static-line exit altitude (ft AGL)
+      <span class="eyebrow">FORT MOORE · AIRBORNE SCHOOL</span>
+      <h1>PARATROOPER</h1>
+      <div class="subtitle">Stick the Landing</div>
+      <p class="lead">
+        Exit the C-130 on the green light, ride the static-line round canopy through shifting wind layers and clouds, snag supply drops, and flare at touchdown for a stand-up landing.
+      </p>
 
-const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+      <div class="controls-grid">
+        <div class="ctrl-chip">
+          <span class="kbd">SPACE</span>
+          <span>Exit &amp; Flare</span>
+        </div>
+        <div class="ctrl-chip">
+          <span class="kbd">← / →</span>
+          <span>Slip Left / Right</span>
+        </div>
+        <div class="ctrl-chip">
+          <span class="kbd">↑ / ↓</span>
+          <span>Dive / Flare</span>
+        </div>
+      </div>
 
-/* ---------- responsive canvas with devicePixelRatio ---------- */
-function fitCanvas(){
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-window.addEventListener('resize', fitCanvas);
-fitCanvas();
+      <button class="primary-btn" id="btnStart">BOARD THE C-130</button>
+      <div class="motto-foot">AIRBORNE ALL THE WAY · 5 JUMPS FOR JUMP WINGS · M TO MUTE</div>
+    </div>
+  </div>
 
-/* ---------- tiny WebAudio synth (no audio files) ---------- */
-let audioCtx = null, muted = false;
-function beep(freq, dur, type, vol, slideTo){
-  if (muted) return;
-  try{
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const t = audioCtx.currentTime;
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = type || 'square';
-    o.frequency.setValueAtTime(freq, t);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(vol || 0.05, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start(t); o.stop(t + dur);
-  }catch(e){ /* audio is a bonus, never a blocker */ }
-}
-const sfx = {
-  pickup(){ beep(880, .12, 'square', .05, 1320); },
-  open(){ beep(300, .25, 'sawtooth', .04, 90); },
-  thud(){ beep(95, .22, 'sine', .12, 45); },
-  cheer(){ [523,659,784].forEach((f,i)=> setTimeout(()=>beep(f,.16,'triangle',.07), i*110)); },
-  go(){ beep(660, .1, 'square', .05, 990); }
-};
+  <!-- Jump Summary Overlay -->
+  <div class="overlay hidden" id="summaryOverlay">
+    <div class="card">
+      <span class="eyebrow" id="sumJumpEyebrow">JUMP 1 OF 5 COMPLETE</span>
+      <h1 id="sumHeading">BULLSEYE!</h1>
+      <div class="grade-banner grade-green" id="sumGradeBanner">STAND-UP LANDING</div>
 
-/* ---------- input ---------- */
-const keys = {};
-window.addEventListener('keydown', e=>{
-  if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
-  keys[e.key.toLowerCase()] = true;
-  if (e.key.toLowerCase() === 'm'){ muted = !muted; }
-  if (e.key === ' ' || e.key === 'Enter') primaryAction();
-});
-window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; });
-canvas.addEventListener('pointerdown', ()=> primaryAction());
+      <div class="score-rows" id="sumScoreRows"></div>
 
-function bindHold(id, keyName){
-  const el = document.getElementById(id);
-  const on = e=>{ e.preventDefault(); keys[keyName] = true; };
-  const off = e=>{ e.preventDefault(); keys[keyName] = false; };
-  el.addEventListener('pointerdown', on);
-  el.addEventListener('pointerup', off);
-  el.addEventListener('pointerleave', off);
-  el.addEventListener('pointercancel', off);
-}
-bindHold('btnLeft','arrowleft');
-bindHold('btnRight','arrowright');
-bindHold('btnFlare','arrowdown');
-document.getElementById('btnGo').addEventListener('pointerdown', e=>{ e.preventDefault(); primaryAction(); });
+      <div class="score-total-bar">
+        <div>
+          <div style="font-size:11px;opacity:0.75;letter-spacing:0.08em;">JUMP SCORE</div>
+          <div class="big-num" id="sumJumpPts">0</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:11px;opacity:0.75;letter-spacing:0.08em;">MISSION TOTAL</div>
+          <div class="big-num" id="sumTotalPts">0</div>
+        </div>
+      </div>
 
-const input = {
-  left(){ return keys['arrowleft'] || keys['a']; },
-  right(){ return keys['arrowright'] || keys['d']; },
-  flare(){ return keys['arrowdown'] || keys['s']; },
-  dive(){ return keys['arrowup'] || keys['w']; }
-};
+      <p class="flavor-quote" id="sumFlavor">Blue skies and soft landings.</p>
+      <button class="primary-btn" id="btnNextJump">NEXT JUMP</button>
+    </div>
+  </div>
 
-/* ---------- levels: the road to jump wings ---------- */
-const LEVELS = [
-  { name:'JUMP 1 · GROUND WEEK',  wind:10, gust:6,  dzHalf:80, clouds:3, sky:['#7ec0ee','#cfeafb'], sun:1 },
-  { name:'JUMP 2 · TOWER WEEK',   wind:16, gust:10, dzHalf:70, clouds:4, sky:['#74b6e8','#d7eefc'], sun:1 },
-  { name:'JUMP 3 · JUMP WEEK',    wind:22, gust:15, dzHalf:60, clouds:5, sky:['#6fb0e6','#e2f2fd'], sun:1 },
-  { name:'JUMP 4 · NIGHT JUMP',   wind:27, gust:18, dzHalf:52, clouds:6, sky:['#1d2f52','#4a5f8a'], sun:0 },
-  { name:'JUMP 5 · SUNRISE JUMP', wind:32, gust:22, dzHalf:46, clouds:6, sky:['#5a7fb8','#f6c177'], sun:2 }
-];
-const JUMPMASTER = ['STAND UP!', 'HOOK UP!', 'SOUND OFF FOR EQUIPMENT CHECK!', 'STAND IN THE DOOR!'];
+  <!-- Wings Ceremony Overlay -->
+  <div class="overlay hidden" id="wingsOverlay">
+    <div class="card">
+      <span class="eyebrow">AIRBORNE SCHOOL GRADUATE</span>
+      <div class="wings-emblem" aria-label="Basic Parachutist Jump Wings">
+        <svg width="220" height="92" viewBox="0 0 220 92">
+          <!-- Left Wing -->
+          <path d="M90 54 C64 56 36 46 12 24 C20 42 36 52 54 56 C38 56 26 52 18 46 C28 60 46 66 68 66 C56 69 44 68 34 65 C48 75 68 78 92 72 Z" fill="#d9e4ee" stroke="#53677a" stroke-width="2.6" stroke-linejoin="round"/>
+          <!-- Right Wing -->
+          <path d="M130 54 C156 56 184 46 208 24 C200 42 184 52 166 56 C182 56 194 52 202 46 C192 60 174 66 152 66 C164 69 176 68 186 65 C172 75 152 78 128 72 Z" fill="#d9e4ee" stroke="#53677a" stroke-width="2.6" stroke-linejoin="round"/>
+          <!-- Center Canopy -->
+          <path d="M110 10 C86 10 74 26 74 40 L146 40 C146 26 134 10 110 10 Z" fill="#f3f7fb" stroke="#53677a" stroke-width="2.8"/>
+          <path d="M92 14 C86 24 85 32 85 40 M103 11 C101 22 100 32 100 40 M117 11 C119 22 120 32 120 40 M128 14 C134 24 135 32 135 40" stroke="#7d92a6" stroke-width="1.8" fill="none"/>
+          <!-- Shroud Lines -->
+          <path d="M79 40 L105 74 M92 40 L107 74 M110 40 L110 74 M128 40 L113 74 M141 40 L115 74" stroke="#53677a" stroke-width="2" stroke-linecap="round"/>
+          <!-- Gold Center Star Accent -->
+          <polygon points="110,67 112.6,73.5 119.5,74 114.2,78.4 115.8,85 110,81.4 104.2,85 105.8,78.4 100.5,74 107.4,73.5" fill="#f2b705" stroke="#9e6d00" stroke-width="1.6"/>
+        </svg>
+      </div>
 
-/* ---------- game state ---------- */
-let state = 'title';       // title | plane | fall | canopy | landed | wings
-let level = 0;
-let totalScore = 0;
-let jumpScore = null;
-let time = 0;
+      <h1>WINGS EARNED!</h1>
+      <div class="subtitle" id="wingsRank">QUALIFIED PARATROOPER</div>
 
-const plane = { x:-220, y:64, speed:150 };
-let jumper = null;
-let clouds = [], bundles = [], particles = [];
-let dz = { x:640 };
-let exitInfo = null;       // {x, y} where the jumper left the aircraft
-let corridorTime = 0, canopyTime = 0;
-let jmIndex = 0, jmTimer = 0;
-let shake = 0, flashMsg = '', flashTimer = 0;
-let landingAnim = 0;
+      <div class="score-total-bar">
+        <div>
+          <div style="font-size:11px;opacity:0.75;letter-spacing:0.08em;">5-JUMP QUALIFICATION SCORE</div>
+          <div class="big-num" id="wingsFinalScore">0</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:11px;opacity:0.75;letter-spacing:0.08em;">DZ LANDINGS</div>
+          <div class="big-num" id="wingsDzCount">5/5</div>
+        </div>
+      </div>
 
-function rand(a,b){ return a + Math.random()*(b-a); }
-function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
-function lerp(a,b,f){ return a + (b-a)*f; }
+      <div class="jump-log" id="wingsJumpLog"></div>
 
-function windAt(y, t){
-  const L = LEVELS[level];
-  const band = Math.sin(y*0.011 + level*2.0) * 0.55;          // wind differs by altitude layer
-  const gust = Math.sin(t*0.7 + y*0.004) * L.gust
-             + Math.sin(t*2.3) * L.gust * 0.25;
-  return L.wind * (0.55 + band) + gust;
-}
-function windKnots(y){ return Math.round(windAt(y, time) * 0.55); }
-function altitudeFt(y){ return Math.max(0, Math.round((GROUND_Y - y) / (GROUND_Y - 84) * EXIT_ALT_FT)); }
+      <p class="flavor-quote">
+        "Airborne All The Way! Blue skies and soft landings, trooper."
+      </p>
 
-function setupJump(){
-  const L = LEVELS[level];
-  dz.x = rand(430, 800);
-  clouds = [];
-  for (let i=0;i<L.clouds;i++){
-    clouds.push({
-      x: rand(60, W-160), y: rand(150, 360),
-      w: rand(120, 210), h: rand(38, 58),
-      seed: rand(0, 100)
-    });
-  }
-  bundles = [];
-  for (let i=0;i<3;i++){
-    bundles.push({ x: rand(120, W-120), y: rand(120, 300), vy: rand(22, 32), sway: rand(0, 6.28), got:false });
-  }
-  plane.x = -240;
-  jumper = null; exitInfo = null;
-  corridorTime = 0; canopyTime = 0;
-  jmIndex = 0; jmTimer = 0;
-  jumpScore = null; landingAnim = 0;
-  state = 'plane';
-}
+      <button class="primary-btn" id="btnPlayAgain">JUMP AGAIN</button>
+    </div>
+  </div>
 
-function primaryAction(){
-  if (state === 'title'){ level = 0; totalScore = 0; setupJump(); }
-  else if (state === 'plane'){ exitAircraft(); }
-  else if (state === 'landed'){
-    if (level >= LEVELS.length - 1){ state = 'wings'; sfx.cheer(); }
-    else { level++; setupJump(); }
-  }
-  else if (state === 'wings'){ state = 'title'; }
-}
+  <!-- Pause Overlay -->
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="card" style="max-width:380px;">
+      <span class="eyebrow">PAUSED</span>
+      <h1 style="font-size:30px;margin-bottom:10px;">HOLDING PATTERN</h1>
+      <p class="lead">Take a breather — your canopy is holding steady.</p>
+      <button class="primary-btn" id="btnResume">RESUME JUMP</button>
+      <button class="secondary-btn" id="btnRestartMission">RESTART FROM JUMP 1</button>
+    </div>
+  </div>
 
-function exitAircraft(){
-  if (jumper) return;
-  exitInfo = { x: plane.x + 96, y: plane.y + 26 };
-  jumper = {
-    x: exitInfo.x, y: exitInfo.y,
-    vx: plane.speed * 0.92, vy: 6,
-    phase: 'freefall', t: 0, swing: 0, flareAnim: 0, plf: 0
-  };
-  state = 'fall';
-  sfx.go();
-  flash(greenLight() ? 'GREEN LIGHT — GO!' : 'EXIT! (RED LIGHT — LONG RIDE DOWN)', 1.4);
-}
-function greenLight(){
-  // The jump run: exiting with the plane over the middle of the field
-  // puts the DZ within reach. Outside it, the jumpmaster frowns.
-  return plane.x > W*0.18 && plane.x < W*0.62;
-}
+  <script>
+    (() => {
+      "use strict";
 
-function flash(msg, dur){ flashMsg = msg; flashTimer = dur; }
+      /* =====================================================================
+         1. WORLD CONSTANTS & PHYSICS TUNING
+         =====================================================================
+         Logical playfield is 1000 x 680 units, uniformly scaled and centered
+         in the viewport with full-bleed sky & terrain rendered past the edges.
+         Steering authority (STEER_MAX_SPEED = 128 u/s; 146 u/s while diving)
+         is strictly greater than worst-case combined wind + gust + turbulence
+         on every single jump, ensuring every level is 100% winnable.
+      ===================================================================== */
+      const WORLD_W = 1000;
+      const WORLD_H = 680;
+      const PLANE_Y = 92;
+      const GROUND_Y = 602;
+      const DROP_HEIGHT = GROUND_Y - PLANE_Y; // 510 units == 1,250 ft AGL
+      const MAX_ALT_FT = 1250;
 
-/* ---------- update ---------- */
-function update(dt){
-  time += dt;
-  if (flashTimer > 0) flashTimer -= dt;
-  if (shake > 0) shake = Math.max(0, shake - dt*2.2);
+      const STEER_MAX_SPEED = 136;      // horizontal slip authority (u/s)
+      const DIVE_STEER_BONUS = 20;      // extra slip speed when pulling risers to dive
+      const HORIZ_RESP = 3.8;           // floaty round-canopy horizontal inertia
+      const FREEFALL_DURATION = 1.05;   // seconds until static line pops canopy
+      const FLARE_TARGET_VY = 14.5;     // gentle flared touchdown rate (u/s)
+      const FLARE_DRAIN_RATE = 0.28;    // ~3.5s of full flare reserve (flare below ~150 ft)
+      const FLARE_RECHARGE_RATE = 0.26; // gradual airspeed recovery when not flaring
 
-  // clouds drift with their altitude band's wind
-  for (const c of clouds){
-    c.x += windAt(c.y, time) * 0.35 * dt;
-    if (c.x - c.w > W) c.x = -c.w;
-    if (c.x + c.w < 0) c.x = W + c.w;
-  }
-  // supply bundles drift down on mini canopies
-  for (const b of bundles){
-    if (b.got) continue;
-    b.y += b.vy * dt;
-    b.x += (Math.sin(time*1.4 + b.sway) * 12 + windAt(b.y, time) * 0.3) * dt;
-    if (b.y > GROUND_Y - 14) b.y = GROUND_Y - 14;
-  }
-  // particles
-  particles = particles.filter(p => (p.life -= dt) > 0);
-  for (const p of particles){ p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 160*dt; }
+      const PLF_STANDUP_VY = 24;        // <= 24 u/s -> Stand-up landing (+300)
+      const PLF_GOOD_VY = 38;           // <= 38 u/s -> Good PLF (+175); >38 -> hard hit (+25)
 
-  if (state === 'plane'){
-    plane.x += plane.speed * dt;
-    if (plane.x > W + 260) plane.x = -260;
-    jmTimer += dt;
-    if (jmTimer > 1.15 && jmIndex < JUMPMASTER.length){ jmTimer = 0; jmIndex++; }
-  }
-  if (state === 'fall'){
-    plane.x += plane.speed * dt;   // the aircraft flies on after the exit
-  }
+      const SUPPLY_BONUS = 150;
+      const CORRIDOR_MAX_BONUS = 250;
 
-  if ((state === 'fall' || state === 'canopy') && jumper){
-    const j = jumper;
-    j.t += dt;
-    if (j.phase === 'freefall'){
-      j.vy = Math.min(j.vy + 300*dt, 150);
-      j.vx *= (1 - 0.6*dt);
-      j.x += j.vx * dt; j.y += j.vy * dt;
-      if (j.t > 0.75){
-        j.phase = 'canopy'; j.vy = 52;
-        state = 'canopy';
-        sfx.open();
-        flash('STATIC LINE — CANOPY DEPLOYED!', 1.2);
-        burst(j.x, j.y - 14, 10, '#f7f3e8');
-      }
-    } else {
-      /* --- under canopy --- */
-      canopyTime += dt;
-      const wind = windAt(j.y, time);
-      const steer = (input.right() ? 1 : 0) - (input.left() ? 1 : 0);
-      const diving = input.dive();
-      const flaring = input.flare() && !diving;
+      /* =====================================================================
+         2. FIVE-JUMP AIRBORNE SCHOOL PROGRESSION
+         =====================================================================
+         Each jump specifies sky theme, DZ size & position, altitude wind
+         layers (from high to low), gust amplitude, clouds, and supply drops.
+         Wind units are world-units/sec (displayed to player in knots ~ /4.5).
+      ===================================================================== */
+      const JUMPS = [
+        {
+          id: 1,
+          shortName: "Ground Week",
+          fullName: "Ground Week · Fryar DZ",
+          theme: "morning",
+          dzX: 540,
+          dzRadius: 122,
+          innerRadius: 68,
+          bullseyeRadius: 28,
+          baseVy: 44,
+          planeSpeed: 90,
+          gustAmp: 10,
+          gustFreq: 0.75,
+          turbulenceAmp: 10,
+          layers: [
+            { topY: 92,  botY: 350, wind: 26 },
+            { topY: 350, botY: 602, wind: 20 }
+          ],
+          clouds: [
+            { x: 350, y: 270, rx: 72, ry: 30 },
+            { x: 690, y: 390, rx: 76, ry: 32 }
+          ],
+          supplies: [
+            { x: 470, y: 250 },
+            { x: 595, y: 405 }
+          ]
+        },
+        {
+          id: 2,
+          shortName: "Tower Week",
+          fullName: "Tower Week · Crosswind Drill",
+          theme: "midday",
+          dzX: 600,
+          dzRadius: 110,
+          innerRadius: 60,
+          bullseyeRadius: 25,
+          baseVy: 46,
+          planeSpeed: 95,
+          gustAmp: 14,
+          gustFreq: 0.95,
+          turbulenceAmp: 12,
+          layers: [
+            { topY: 92,  botY: 265, wind: 42 },
+            { topY: 265, botY: 435, wind: -34 },
+            { topY: 435, botY: 602, wind: 26 }
+          ],
+          clouds: [
+            { x: 430, y: 235, rx: 78, ry: 31 },
+            { x: 645, y: 355, rx: 82, ry: 33 },
+            { x: 390, y: 455, rx: 68, ry: 28 }
+          ],
+          supplies: [
+            { x: 530, y: 260 },
+            { x: 475, y: 410 }
+          ]
+        },
+        {
+          id: 3,
+          shortName: "Jump Week",
+          fullName: "Jump Week · Heavy Gusts",
+          theme: "highnoon",
+          dzX: 460,
+          dzRadius: 98,
+          innerRadius: 53,
+          bullseyeRadius: 23,
+          baseVy: 48,
+          planeSpeed: 100,
+          gustAmp: 18,
+          gustFreq: 1.15,
+          turbulenceAmp: 14,
+          layers: [
+            { topY: 92,  botY: 260, wind: -52 },
+            { topY: 260, botY: 430, wind: 48 },
+            { topY: 430, botY: 602, wind: -38 }
+          ],
+          clouds: [
+            { x: 560, y: 225, rx: 84, ry: 33 },
+            { x: 360, y: 325, rx: 78, ry: 31 },
+            { x: 615, y: 420, rx: 80, ry: 32 },
+            { x: 255, y: 465, rx: 68, ry: 28 }
+          ],
+          supplies: [
+            { x: 525, y: 225 },
+            { x: 420, y: 365 },
+            { x: 535, y: 470 }
+          ]
+        },
+        {
+          id: 4,
+          shortName: "Night Jump",
+          fullName: "Night Jump · Moonlight Ops",
+          theme: "night",
+          dzX: 575,
+          dzRadius: 90,
+          innerRadius: 49,
+          bullseyeRadius: 21,
+          baseVy: 49,
+          planeSpeed: 104,
+          gustAmp: 20,
+          gustFreq: 1.28,
+          turbulenceAmp: 15,
+          layers: [
+            { topY: 92,  botY: 220, wind: 56 },
+            { topY: 220, botY: 350, wind: -44 },
+            { topY: 350, botY: 480, wind: 48 },
+            { topY: 480, botY: 602, wind: 34 }
+          ],
+          clouds: [
+            { x: 460, y: 220, rx: 84, ry: 33 },
+            { x: 675, y: 310, rx: 80, ry: 31 },
+            { x: 410, y: 405, rx: 82, ry: 32 },
+            { x: 650, y: 485, rx: 74, ry: 29 }
+          ],
+          supplies: [
+            { x: 550, y: 235 },
+            { x: 480, y: 375 },
+            { x: 615, y: 465 }
+          ]
+        },
+        {
+          id: 5,
+          shortName: "Sunrise Qual",
+          fullName: "Sunrise Qualification · Wings Drop",
+          theme: "sunrise",
+          dzX: 505,
+          dzRadius: 84,
+          innerRadius: 45,
+          bullseyeRadius: 20,
+          baseVy: 50,
+          planeSpeed: 108,
+          gustAmp: 22,
+          gustFreq: 1.38,
+          turbulenceAmp: 16,
+          layers: [
+            { topY: 92,  botY: 220, wind: -62 },
+            { topY: 220, botY: 350, wind: 58 },
+            { topY: 350, botY: 480, wind: -48 },
+            { topY: 480, botY: 602, wind: 42 }
+          ],
+          clouds: [
+            { x: 355, y: 215, rx: 82, ry: 32 },
+            { x: 615, y: 270, rx: 86, ry: 33 },
+            { x: 455, y: 365, rx: 78, ry: 31 },
+            { x: 685, y: 430, rx: 76, ry: 30 },
+            { x: 325, y: 475, rx: 72, ry: 29 }
+          ],
+          supplies: [
+            { x: 465, y: 230 },
+            { x: 565, y: 355 },
+            { x: 450, y: 465 }
+          ]
+        }
+      ];
 
-      const controlVx = steer * (diving ? 95 : 72);
-      j.vx += (controlVx + wind - j.vx) * Math.min(1, dt * (steer !== 0 ? 2.6 : 1.1));
-      j.swing = lerp(j.swing, steer * 0.35 + clamp(j.vx - wind, -60, 60) * 0.002, dt*5);
+      /* Sky & landscape palettes for each jump theme */
+      const THEMES = {
+        morning: {
+          skyTop: "#2c8de0",
+          skyMid: "#6fc0f7",
+          skyLow: "#cdeeff",
+          sunColor: "#fff4b8",
+          sunX: 840, sunY: 130, sunR: 46,
+          hillFar: "#7ab5c4",
+          hillMid: "#64a66a",
+          groundTop: "#499c4f",
+          groundBot: "#35783a",
+          treeDark: "#24572c",
+          treeLit: "#33753b",
+          cloudFill: "#ffffff",
+          cloudShade: "#dbeaf7",
+          corridorColor: "#f7c426",
+          isNight: false
+        },
+        midday: {
+          skyTop: "#1f7cd6",
+          skyMid: "#57b2f2",
+          skyLow: "#bee7ff",
+          sunColor: "#fff7c8",
+          sunX: 760, sunY: 112, sunR: 42,
+          hillFar: "#6ea8c2",
+          hillMid: "#579e61",
+          groundTop: "#439449",
+          groundBot: "#2e6f34",
+          treeDark: "#1f4f28",
+          treeLit: "#2f6e38",
+          cloudFill: "#ffffff",
+          cloudShade: "#d4e6f7",
+          corridorColor: "#f7c426",
+          isNight: false
+        },
+        highnoon: {
+          skyTop: "#1a6fc7",
+          skyMid: "#4ca6ec",
+          skyLow: "#b3e0ff",
+          sunColor: "#fffbe0",
+          sunX: 210, sunY: 108, sunR: 44,
+          hillFar: "#659db8",
+          hillMid: "#51945c",
+          groundTop: "#3f8d46",
+          groundBot: "#2a6930",
+          treeDark: "#1b4a24",
+          treeLit: "#2b6834",
+          cloudFill: "#ffffff",
+          cloudShade: "#ccdff2",
+          corridorColor: "#ffc824",
+          isNight: false
+        },
+        night: {
+          skyTop: "#091326",
+          skyMid: "#132445",
+          skyLow: "#213a63",
+          sunColor: "#e6f0ff",
+          sunX: 825, sunY: 122, sunR: 34,
+          hillFar: "#1a2d4c",
+          hillMid: "#17303b",
+          groundTop: "#1a3b34",
+          groundBot: "#112723",
+          treeDark: "#0d221f",
+          treeLit: "#173630",
+          cloudFill: "#334d75",
+          cloudShade: "#223657",
+          corridorColor: "#ffcf48",
+          isNight: true
+        },
+        sunrise: {
+          skyTop: "#363878",
+          skyMid: "#c75d72",
+          skyLow: "#ffc06b",
+          sunColor: "#ffe896",
+          sunX: 500, sunY: 565, sunR: 96,
+          hillFar: "#7c4b6e",
+          hillMid: "#5a6852",
+          groundTop: "#488547",
+          groundBot: "#2f5e32",
+          treeDark: "#244729",
+          treeLit: "#427038",
+          cloudFill: "#ffe6d1",
+          cloudShade: "#e39c8d",
+          corridorColor: "#ffe066",
+          isNight: false
+        }
+      };
 
-      let targetVy = diving ? 98 : 55;
-      j.flareAnim = lerp(j.flareAnim, flaring ? 1 : 0, dt*6);
-      if (flaring) targetVy = lerp(targetVy, 34, clamp((GROUND_Y - j.y) < 190 ? 1 : 0.35, 0, 1));
-      j.vy += (targetVy - j.vy) * Math.min(1, dt*3);
+      /* =====================================================================
+         3. SYNTHESIZED WEBAUDIO ENGINE (ZERO EXTERNAL FILES, M TO MUTE)
+         ===================================================================== */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.engineOsc = null;
+          this.engineGain = null;
+          this.windNode = null;
+          this.windFilter = null;
+          this.windGain = null;
+          this.noiseBuf = null;
+        }
 
-      j.x += j.vx * dt;
-      j.y += j.vy * dt;
-      j.x = clamp(j.x, 24, W - 24);
+        ensureContext() {
+          if (this.ctx) {
+            if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+            return;
+          }
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
 
-      // glide corridor: a funnel from the exit point to the DZ
-      if (exitInfo){
-        const f = clamp((j.y - exitInfo.y) / (GROUND_Y - exitInfo.y), 0, 1);
-        const cx = lerp(exitInfo.x, dz.x, f);
-        const half = lerp(34, LEVELS[level].dzHalf + 95, f);
-        if (Math.abs(j.x - cx) < half) corridorTime += dt;
-      }
+          // Reusable 2-second white noise buffer
+          const len = this.ctx.sampleRate * 2;
+          this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = this.noiseBuf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
 
-      // cloud turbulence
-      for (const c of clouds){
-        if (j.x > c.x && j.x < c.x + c.w && j.y > c.y - 8 && j.y < c.y + c.h){
-          j.vx += rand(-160, 160) * dt * 3.2;
-          j.vy += rand(-24, 30) * dt * 3;
-          shake = Math.max(shake, 0.35);
-          if (Math.random() < dt * 1.4) flash('TURBULENCE — SLIP OUT OF THE CLOUD!', 0.7);
+          // Continuous C-130 turboprop hum (muted when off-screen)
+          this.engineOsc = this.ctx.createOscillator();
+          this.engineOsc.type = "sawtooth";
+          this.engineOsc.frequency.value = 54;
+          const engFilter = this.ctx.createBiquadFilter();
+          engFilter.type = "lowpass";
+          engFilter.frequency.value = 170;
+          this.engineGain = this.ctx.createGain();
+          this.engineGain.gain.value = 0;
+          this.engineOsc.connect(engFilter);
+          engFilter.connect(this.engineGain);
+          this.engineGain.connect(this.ctx.destination);
+          this.engineOsc.start();
+
+          // Continuous air/wind noise loop
+          this.windNode = this.ctx.createBufferSource();
+          this.windNode.buffer = this.noiseBuf;
+          this.windNode.loop = true;
+          this.windFilter = this.ctx.createBiquadFilter();
+          this.windFilter.type = "bandpass";
+          this.windFilter.frequency.value = 420;
+          this.windFilter.Q.value = 0.8;
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.value = 0;
+          this.windNode.connect(this.windFilter);
+          this.windFilter.connect(this.windGain);
+          this.windGain.connect(this.ctx.destination);
+          this.windNode.start();
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          if (this.muted) {
+            this.setAmbience(0, 0, 420);
+          }
+          return this.muted;
+        }
+
+        setAmbience(engineLevel, windLevel, windFreq) {
+          if (!this.ctx || !this.engineGain || !this.windGain) return;
+          const t = this.ctx.currentTime;
+          const e = this.muted ? 0 : engineLevel;
+          const w = this.muted ? 0 : windLevel;
+          this.engineGain.gain.setTargetAtTime(e, t, 0.08);
+          this.windGain.gain.setTargetAtTime(w, t, 0.08);
+          this.windFilter.frequency.setTargetAtTime(windFreq, t, 0.08);
+        }
+
+        tone(freq, duration, type = "sine", vol = 0.12, delay = 0, slideTo = null) {
+          if (this.muted || !this.ctx) return;
+          const t = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + duration);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(vol, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + duration + 0.02);
+        }
+
+        noiseBurst(duration, freq, vol = 0.14, delay = 0) {
+          if (this.muted || !this.ctx || !this.noiseBuf) return;
+          const t = this.ctx.currentTime + delay;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuf;
+          const filt = this.ctx.createBiquadFilter();
+          filt.type = "bandpass";
+          filt.frequency.setValueAtTime(freq, t);
+          filt.Q.value = 1.0;
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(vol, t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+          src.connect(filt);
+          filt.connect(gain);
+          gain.connect(this.ctx.destination);
+          src.start(t);
+          src.stop(t + duration + 0.02);
+        }
+
+        playJumpmasterCall() {
+          this.tone(720, 0.07, "triangle", 0.08);
+          this.tone(960, 0.08, "triangle", 0.07, 0.06);
+        }
+
+        playGreenLight() {
+          this.tone(587.3, 0.11, "triangle", 0.12, 0);
+          this.tone(880, 0.22, "triangle", 0.14, 0.09);
+        }
+
+        playExitDoor() {
+          this.noiseBurst(0.28, 650, 0.14);
+          this.tone(240, 0.18, "sine", 0.1, 0, 120);
+        }
+
+        playCanopyPop() {
+          this.tone(135, 0.2, "sine", 0.2, 0, 48);
+          this.noiseBurst(0.26, 480, 0.2);
+          this.tone(520, 0.12, "triangle", 0.07, 0.07);
+        }
+
+        playSupplyPickup() {
+          this.tone(523.25, 0.11, "triangle", 0.11, 0);
+          this.tone(659.25, 0.11, "triangle", 0.11, 0.07);
+          this.tone(783.99, 0.12, "triangle", 0.11, 0.14);
+          this.tone(1046.5, 0.22, "triangle", 0.12, 0.21);
+        }
+
+        playLanding(grade, onDz) {
+          if (!onDz) {
+            this.noiseBurst(0.32, 950, 0.16);
+            this.tone(175, 0.28, "sawtooth", 0.09, 0, 82);
+            return;
+          }
+          if (grade === "standup") {
+            this.tone(110, 0.12, "sine", 0.14, 0, 65);
+            this.tone(523.25, 0.16, "triangle", 0.11, 0.05);
+            this.tone(659.25, 0.18, "triangle", 0.11, 0.14);
+            this.tone(783.99, 0.26, "triangle", 0.12, 0.23);
+          } else if (grade === "plf") {
+            this.tone(120, 0.16, "sine", 0.16, 0, 58);
+            this.noiseBurst(0.14, 340, 0.1);
+            this.tone(440, 0.14, "triangle", 0.1, 0.08);
+            this.tone(587.3, 0.2, "triangle", 0.1, 0.18);
+          } else {
+            this.tone(98, 0.24, "sine", 0.22, 0, 40);
+            this.noiseBurst(0.22, 260, 0.16);
+            this.tone(240, 0.22, "sawtooth", 0.08, 0.08, 130);
+          }
+        }
+
+        playWingsFanfare() {
+          const notes = [
+            [523.25, 0.15, 0.00],
+            [659.25, 0.15, 0.14],
+            [783.99, 0.18, 0.28],
+            [1046.5, 0.45, 0.44],
+            [783.99, 0.16, 0.62],
+            [1046.5, 0.55, 0.78]
+          ];
+          for (const [f, d, dl] of notes) {
+            this.tone(f, d, "triangle", 0.13, dl);
+          }
         }
       }
 
-      // pickups
-      for (const b of bundles){
-        if (!b.got && Math.abs(b.x - j.x) < 30 && Math.abs(b.y - j.y) < 34){
-          b.got = true; sfx.pickup();
-          jumpPickup(150);
-          burst(b.x, b.y, 12, '#f2b705');
-          flash('SUPPLY BUNDLE +150', 0.9);
+      const sound = new SoundEngine();
+
+      /* =====================================================================
+         4. DOM REFERENCES & TITLE ART FALLBACK
+         ===================================================================== */
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const hud = document.getElementById("hud");
+      const hudJumpLabel = document.getElementById("hudJumpLabel");
+      const hudJumpName = document.getElementById("hudJumpName");
+      const hudScore = document.getElementById("hudScore");
+      const hudSupplies = document.getElementById("hudSupplies");
+      const hudAlt = document.getElementById("hudAlt");
+      const hudDescent = document.getElementById("hudDescent");
+      const hudFlareFill = document.getElementById("hudFlareFill");
+      const hudWind = document.getElementById("hudWind");
+      const hudGust = document.getElementById("hudGust");
+      const jmBanner = document.getElementById("jmBanner");
+      const jmText = document.getElementById("jmText");
+
+      const pillEls = [
+        document.getElementById("pillJump"),
+        document.getElementById("pillScore"),
+        document.getElementById("pillFlight"),
+        document.getElementById("pillWind")
+      ];
+      const btnMute = document.getElementById("btnMute");
+      const btnPause = document.getElementById("btnPause");
+
+      const touchLeftGroup = document.getElementById("touchLeftGroup");
+      const touchRightGroup = document.getElementById("touchRightGroup");
+      const btnExit = document.getElementById("btnExit");
+      const btnSlipLeft = document.getElementById("btnSlipLeft");
+      const btnSlipRight = document.getElementById("btnSlipRight");
+      const btnDive = document.getElementById("btnDive");
+      const btnFlare = document.getElementById("btnFlare");
+
+      const titleOverlay = document.getElementById("titleOverlay");
+      const summaryOverlay = document.getElementById("summaryOverlay");
+      const wingsOverlay = document.getElementById("wingsOverlay");
+      const pauseOverlay = document.getElementById("pauseOverlay");
+
+      // Defensive roundRect fallback for older canvas implementations
+      if (ctx && typeof ctx.roundRect !== "function") {
+        ctx.roundRect = function (x, y, w, h) {
+          this.rect(x, y, w, h);
+        };
+      }
+
+      /* =====================================================================
+         5. INPUT STATE (KEYBOARD + MULTI-TOUCH POINTERS)
+         ===================================================================== */
+      const input = {
+        left: false,
+        right: false,
+        dive: false,
+        flare: false
+      };
+
+      function bindHoldButton(el, key) {
+        const setState = (val) => {
+          sound.ensureContext();
+          input[key] = val;
+          el.classList.toggle("active", val);
+        };
+        el.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          el.setPointerCapture(e.pointerId);
+          setState(true);
+        });
+        el.addEventListener("pointerup", (e) => { e.preventDefault(); setState(false); });
+        el.addEventListener("pointercancel", () => setState(false));
+        el.addEventListener("lostpointercapture", () => setState(false));
+      }
+
+      bindHoldButton(btnSlipLeft, "left");
+      bindHoldButton(btnSlipRight, "right");
+      bindHoldButton(btnDive, "dive");
+      bindHoldButton(btnFlare, "flare");
+
+      btnExit.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        sound.ensureContext();
+        triggerExitAction();
+      });
+
+      canvas.addEventListener("pointerdown", () => {
+        if (state.mode === "flyover" && !state.paused) {
+          sound.ensureContext();
+          triggerExitAction();
+        }
+      });
+
+      /* =====================================================================
+         6. GAME STATE
+         ===================================================================== */
+      const state = {
+        mode: "title",        // title | flyover | freefall | canopy | landed | summary | wings
+        paused: false,
+        time: 0,
+        jumpIdx: 0,
+        totalScore: 0,
+        history: [],
+
+        // Viewport transform (updated on resize)
+        viewW: 1000,
+        viewH: 680,
+        scale: 1,
+        offsetX: 0,
+        offsetY: 0,
+
+        // Active jump runtime data
+        jump: JUMPS[0],
+        exitOptimalX: 460,
+        corridorCtrlX: 500,
+        plane: { x: -120, y: PLANE_Y, propPhase: 0, greenLight: false, callIndex: -1, jumped: false },
+        jumper: null,
+        clouds: [],
+        supplies: [],
+        particles: [],
+        popups: [],
+        windStreaks: [],
+        stars: [],
+        trees: [],
+        confetti: [],
+
+        // Telemetry & per-jump scoring trackers
+        shakeTime: 0,
+        shakeMag: 0,
+        gustValue: 0,
+        gustActive: false,
+        inCloud: false,
+        inCorridor: false,
+        corridorTime: 0,
+        canopyTime: 0,
+        exitBonus: 0,
+        exitLabel: "",
+        suppliesCollected: 0,
+        landedTimer: 0,
+        lastResult: null,
+        treeShakeSide: 0,
+        treeShakeTimer: 0,
+
+        // Demo jumper on title backdrop
+        demo: { planeX: -120, jumperX: 380, jumperY: 220, sway: 0 }
+      };
+
+      /* Generate deterministic starfield for Night Jump 4 */
+      for (let i = 0; i < 85; i++) {
+        state.stars.push({
+          x: ((i * 197 + 43) % 1400) - 200,
+          y: ((i * 89 + 17) % 390) + 12,
+          r: (i % 3 === 0) ? 2.1 : 1.2,
+          twinkle: (i * 1.7) % (Math.PI * 2)
+        });
+      }
+
+      /* =====================================================================
+         7. PHYSICS & WIND HELPERS
+         ===================================================================== */
+      function clamp(v, lo, hi) {
+        return Math.max(lo, Math.min(hi, v));
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function computeGust(jump, t) {
+        // Layered sinusoidal gust with periodic stronger surges
+        const wave = Math.sin(t * jump.gustFreq) * 0.62 + Math.sin(t * jump.gustFreq * 2.17 + 1.3) * 0.38;
+        return wave * jump.gustAmp;
+      }
+
+      function getBaseLayerWind(jump, y) {
+        const layers = jump.layers;
+        if (y <= layers[0].topY) return layers[0].wind;
+        for (let i = 0; i < layers.length; i++) {
+          const L = layers[i];
+          if (y <= L.botY) {
+            // Smooth 24-unit blend zone at layer boundaries
+            const blend = 24;
+            if (i < layers.length - 1 && y > L.botY - blend) {
+              const t = (y - (L.botY - blend)) / blend;
+              return lerp(L.wind, layers[i + 1].wind, t * 0.5);
+            }
+            if (i > 0 && y < L.topY + blend) {
+              const t = (y - L.topY) / blend;
+              return lerp(layers[i - 1].wind, L.wind, 0.5 + t * 0.5);
+            }
+            return L.wind;
+          }
+        }
+        return layers[layers.length - 1].wind;
+      }
+
+      function getWindAt(jump, y, t) {
+        return getBaseLayerWind(jump, y) + computeGust(jump, t);
+      }
+
+      function windToKnots(windU) {
+        return Math.round(Math.abs(windU) / 4.4);
+      }
+
+      function computeOptimalExitX(jump) {
+        // Estimate average wind across layers so the gold corridor curves naturally
+        // and exiting on Green Light gives a rewarding, fair flight into the DZ.
+        let avgWind = 0;
+        for (const L of jump.layers) avgWind += L.wind;
+        avgWind /= jump.layers.length;
+        // Offset slightly upwind so the corridor reflects real jump-run release point
+        const raw = jump.dzX - avgWind * 3.1;
+        return clamp(raw, 340, 620);
+      }
+
+      function getCorridorBoundsAtY(y) {
+        const y0 = PLANE_Y + 68;
+        const y1 = GROUND_Y;
+        const t = clamp((y - y0) / (y1 - y0), 0, 1);
+        // Quadratic Bezier center line from exitOptimalX -> corridorCtrlX -> dzX
+        const omt = 1 - t;
+        const cx = omt * omt * state.exitOptimalX + 2 * omt * t * state.corridorCtrlX + t * t * state.jump.dzX;
+        const halfW = lerp(94, state.jump.dzRadius * 0.62, t);
+        return { cx, halfW, t };
+      }
+
+      function buildTreesForJump(jump) {
+        // Place pine clusters strictly outside the DZ clearing (with a nice visual buffer)
+        const trees = [];
+        const clearLeft = jump.dzX - jump.dzRadius - 36;
+        const clearRight = jump.dzX + jump.dzRadius + 36;
+
+        for (let x = -280; x <= WORLD_W + 280; x += 34) {
+          const jitter = ((Math.abs(x * 37) % 19) - 9);
+          const tx = x + jitter;
+          if (tx > clearLeft && tx < clearRight) continue;
+          const h = 46 + (Math.abs(x * 13) % 34);
+          const w = 24 + (Math.abs(x * 7) % 12);
+          trees.push({ x: tx, h, w, side: tx < jump.dzX ? -1 : 1 });
+        }
+        return trees;
+      }
+
+      function initWindStreaks() {
+        state.windStreaks = [];
+        for (let i = 0; i < 24; i++) {
+          state.windStreaks.push({
+            x: Math.random() * WORLD_W,
+            y: PLANE_Y + 35 + Math.random() * (DROP_HEIGHT - 60),
+            len: 32 + Math.random() * 44,
+            alpha: 0.14 + Math.random() * 0.2
+          });
         }
       }
 
-      if (j.y >= GROUND_Y - 30) land();
-    }
-  }
+      /* =====================================================================
+         8. JUMP LIFECYCLE & SCORING
+         ===================================================================== */
+      const JUMPMASTER_CALLS = [
+        { frac: 0.10, text: "STAND UP!", green: false },
+        { frac: 0.34, text: "HOOK UP!", green: false },
+        { frac: 0.56, text: "SOUND OFF FOR EQUIPMENT CHECK! — OKAY!", green: false },
+        { frac: 0.78, text: "STAND IN THE DOOR!", green: false }
+      ];
 
-  if (state === 'landed') landingAnim += dt;
-}
-let pickupScore = 0;
-function jumpPickup(n){ pickupScore += n; }
+      function startMission() {
+        sound.ensureContext();
+        state.jumpIdx = 0;
+        state.totalScore = 0;
+        state.history = [];
+        state.confetti = [];
+        titleOverlay.classList.add("hidden");
+        wingsOverlay.classList.add("hidden");
+        summaryOverlay.classList.add("hidden");
+        pauseOverlay.classList.add("hidden");
+        state.paused = false;
+        startJump(0);
+      }
 
-function land(){
-  const j = jumper;
-  j.y = GROUND_Y - 30;
-  const dist = Math.abs(j.x - dz.x);
-  const half = LEVELS[level].dzHalf;
-  let ring, ringPts;
-  if (dist <= 16){ ring = 'DEAD CENTER — BULLSEYE!'; ringPts = 1000; }
-  else if (dist <= half * 0.55){ ring = 'INNER RING'; ringPts = 600; }
-  else if (dist <= half){ ring = 'ON THE DZ'; ringPts = 300; }
-  else if (dist <= half + 70){ ring = 'OFF THE DZ — CLOSE'; ringPts = 50; }
-  else { ring = 'WAY OFF — THE DZ IS BACK THERE'; ringPts = 0; }
+      function startJump(idx) {
+        state.jumpIdx = idx;
+        state.jump = JUMPS[idx];
+        state.mode = "flyover";
+        state.paused = false;
 
-  let soft, softPts;
-  if (j.vy <= 64){ soft = 'STAND-UP LANDING!'; softPts = 300; j.plf = 0; }
-  else if (j.vy <= 88){ soft = 'GOOD PLF — TEXTBOOK ROLL'; softPts = 100; j.plf = 1; }
-  else { soft = 'FEET… KNEES… FACE. WALK IT OFF.'; softPts = 0; j.plf = 2; }
+        state.exitOptimalX = computeOptimalExitX(state.jump);
+        const topWind = state.jump.layers[0].wind;
+        state.corridorCtrlX = clamp(
+          lerp(state.exitOptimalX, state.jump.dzX, 0.45) + topWind * 1.15,
+          170,
+          830
+        );
 
-  const corridorBonus = canopyTime > 0 ? Math.round(200 * clamp(corridorTime / canopyTime, 0, 1)) : 0;
-  jumpScore = { ring, ringPts, soft, softPts, corridorBonus, pickups: pickupScore, total: ringPts + softPts + corridorBonus + pickupScore };
-  totalScore += jumpScore.total;
-  pickupScore = 0;
-  state = 'landed';
-  sfx.thud();
-  if (ringPts >= 600) setTimeout(()=>sfx.cheer(), 180);
-  burst(j.x, GROUND_Y - 4, 14, '#cbb98a');
-}
+        state.plane = {
+          x: -130,
+          y: PLANE_Y,
+          propPhase: 0,
+          greenLight: false,
+          callIndex: -1,
+          jumped: false
+        };
 
-/* ---------- drawing helpers ---------- */
-function rr(x, y, w, h, r){
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-function burst(x, y, n, color){
-  for (let i=0;i<n;i++) particles.push({ x, y, vx: rand(-70,70), vy: rand(-90,-10), life: rand(.3,.7), color });
-}
-function text(str, x, y, size, color, align, weight){
-  ctx.font = (weight || 'bold') + ' ' + size + 'px "Arial Rounded MT Bold","Helvetica Rounded",system-ui,Arial,sans-serif';
-  ctx.textAlign = align || 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
-  ctx.fillText(str, x, y);
-}
-function panel(x, y, w, h, fill){
-  ctx.fillStyle = fill; rr(x, y, w, h, 14); ctx.fill();
-  ctx.strokeStyle = 'rgba(29,42,30,.35)'; ctx.lineWidth = 2; ctx.stroke();
-}
+        state.jumper = null;
+        state.clouds = state.jump.clouds.map((c) => ({
+          x: c.x,
+          y: c.y,
+          rx: c.rx,
+          ry: c.ry,
+          seed: Math.random() * 10
+        }));
+        state.supplies = state.jump.supplies.map((s, i) => ({
+          id: i,
+          x: s.x,
+          y: s.y,
+          vx: 0,
+          vy: 15,
+          sway: i * 1.6,
+          collected: false,
+          landed: false,
+          chuteDriftY: 0
+        }));
+        state.particles = [];
+        state.popups = [];
+        state.trees = buildTreesForJump(state.jump);
+        initWindStreaks();
 
-/* ---------- scene ---------- */
-function drawSky(){
-  const L = LEVELS[level];
-  const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND_Y);
-  if (L.sun === 1){ // day sun
-    ctx.fillStyle = '#ffd94d';
-    ctx.beginPath(); ctx.arc(868, 62, 26, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,217,77,.35)';
-    ctx.beginPath(); ctx.arc(868, 62, 40, 0, 7); ctx.fill();
-  } else if (L.sun === 2){ // sunrise
-    const sg = ctx.createRadialGradient(480, GROUND_Y, 20, 480, GROUND_Y, 420);
-    sg.addColorStop(0, 'rgba(255,190,90,.85)'); sg.addColorStop(1, 'rgba(255,190,90,0)');
-    ctx.fillStyle = sg; ctx.fillRect(0, 0, W, GROUND_Y);
-    ctx.fillStyle = '#ffb84d';
-    ctx.beginPath(); ctx.arc(480, GROUND_Y - 6, 30, Math.PI, 0); ctx.fill();
-  } else { // night: moon + stars
-    ctx.fillStyle = '#f4f1de';
-    ctx.beginPath(); ctx.arc(868, 60, 20, 0, 7); ctx.fill();
-    ctx.fillStyle = LEVELS[level].sky[0];
-    ctx.beginPath(); ctx.arc(878, 54, 17, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.85)';
-    for (let i=0;i<40;i++){
-      const sx = (i * 173 + 41) % W, sy = (i * 97 + 13) % 190;
-      ctx.fillRect(sx, sy, 2, 2);
-    }
-  }
-  // distant hills
-  ctx.fillStyle = LEVELS[level].sun === 0 ? '#2c4630' : '#8fbf7a';
-  ctx.beginPath();
-  ctx.moveTo(0, GROUND_Y);
-  for (let x=0;x<=W;x+=80) ctx.quadraticCurveTo(x+40, GROUND_Y - 34 - Math.sin(x*0.02+level)*10, x+80, GROUND_Y);
-  ctx.lineTo(W, GROUND_Y); ctx.closePath(); ctx.fill();
-}
+        state.shakeTime = 0;
+        state.shakeMag = 0;
+        state.inCloud = false;
+        state.inCorridor = false;
+        state.corridorTime = 0;
+        state.canopyTime = 0;
+        state.exitBonus = 0;
+        state.exitLabel = "";
+        state.suppliesCollected = 0;
+        state.landedTimer = 0;
+        state.lastResult = null;
+        state.treeShakeSide = 0;
+        state.treeShakeTimer = 0;
 
-function drawGround(){
-  const night = LEVELS[level].sun === 0;
-  ctx.fillStyle = night ? '#33512f' : '#69a84f';
-  ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-  // mow stripes
-  ctx.fillStyle = night ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.10)';
-  for (let x=0;x<W;x+=96) ctx.fillRect(x, GROUND_Y, 48, H - GROUND_Y);
-  ctx.fillStyle = night ? '#243a22' : '#4e8a3c';
-  ctx.fillRect(0, GROUND_Y, W, 5);
+        // Clear held controls between jumps
+        input.left = input.right = input.dive = input.flare = false;
+        btnSlipLeft.classList.remove("active");
+        btnSlipRight.classList.remove("active");
+        btnDive.classList.remove("active");
+        btnFlare.classList.remove("active");
 
-  /* DZ: concentric rings + panels + windsock */
-  const half = LEVELS[level].dzHalf;
-  ctx.fillStyle = '#f7f3e8';
-  ctx.beginPath(); ctx.ellipse(dz.x, GROUND_Y + 22, half, 13, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#e8641e';
-  ctx.beginPath(); ctx.ellipse(dz.x, GROUND_Y + 22, half * 0.55, 8, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#f7f3e8';
-  ctx.beginPath(); ctx.ellipse(dz.x, GROUND_Y + 22, 16, 4.5, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#c22f1d';
-  ctx.beginPath(); ctx.ellipse(dz.x, GROUND_Y + 22, 8, 2.6, 0, 0, 7); ctx.fill();
-  // DZ panels (letters laid out on the ground, as on real DZs)
-  text('D', dz.x - half - 26, GROUND_Y + 24, 20, '#f2b705');
-  text('Z', dz.x + half + 26, GROUND_Y + 24, 20, '#f2b705');
+        // Configure HUD & night styling
+        const night = THEMES[state.jump.theme].isNight;
+        for (const p of pillEls) p.classList.toggle("dark", night);
+        btnMute.classList.toggle("dark", night);
+        btnPause.classList.toggle("dark", night);
 
-  // windsock: pole at the DZ edge, sock flies with the surface wind
-  const wx = dz.x - half - 62, wy = GROUND_Y;
-  ctx.strokeStyle = '#5b5344'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx, wy - 44); ctx.stroke();
-  const sw = clamp(windAt(GROUND_Y, time), -40, 40);
-  const dir = sw >= 0 ? 1 : -1;
-  const len = 12 + Math.abs(sw) * 0.55;
-  ctx.fillStyle = '#e8641e';
-  ctx.beginPath();
-  ctx.moveTo(wx, wy - 44);
-  ctx.lineTo(wx + dir * len, wy - 44 + 3 + Math.sin(time*3)*1.5);
-  ctx.lineTo(wx + dir * len, wy - 44 + 9 + Math.sin(time*3)*1.5);
-  ctx.lineTo(wx, wy - 38);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#f7f3e8';
-  ctx.fillRect(wx + dir * len * 0.45, wy - 43, dir * len * 0.2, 7);
-}
+        hud.classList.remove("hidden");
+        summaryOverlay.classList.add("hidden");
+        wingsOverlay.classList.add("hidden");
+        hudJumpLabel.textContent = `JUMP ${idx + 1} / ${JUMPS.length}`;
+        hudJumpName.textContent = state.jump.shortName;
+        hudScore.textContent = state.totalScore.toLocaleString();
+        hudSupplies.textContent = `0/${state.supplies.length}`;
+        hudAlt.textContent = "1,250 ft";
+        hudDescent.textContent = "IN AIRCRAFT";
+        hudDescent.className = "descent-tag descent-plf";
+        hudFlareFill.style.width = "100%";
 
-function drawCloud(c, behind){
-  const night = LEVELS[level].sun === 0;
-  ctx.fillStyle = night ? 'rgba(200,210,230,.9)' : 'rgba(255,255,255,.96)';
-  const puffs = 5;
-  for (let i=0;i<puffs;i++){
-    const px = c.x + (c.w / puffs) * i + Math.sin(c.seed + i) * 6;
-    const py = c.y + Math.cos(c.seed + i * 1.7) * 5;
-    const r = c.h * (0.55 + 0.16 * Math.sin(c.seed + i * 2.3));
-    ctx.beginPath(); ctx.arc(px, py, Math.abs(r), 0, 7); ctx.fill();
-  }
-  ctx.fillStyle = night ? 'rgba(160,175,200,.55)' : 'rgba(190,215,235,.6)';
-  ctx.beginPath(); ctx.ellipse(c.x + c.w/2, c.y + c.h*0.42, c.w*0.42, c.h*0.3, 0, 0, 7); ctx.fill();
-  if (!behind) return;
-}
+        showTouchMode("flyover");
+        hideBanner();
+      }
 
-function drawCorridor(){
-  if (!exitInfo || (state !== 'canopy')) return;
-  const steps = 14;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(242,183,5,.75)';
-  ctx.lineWidth = 2.5;
-  ctx.setLineDash([9, 8]);
-  for (const side of [-1, 1]){
-    ctx.beginPath();
-    for (let i=0;i<=steps;i++){
-      const f = i / steps;
-      const y = lerp(exitInfo.y, GROUND_Y, f);
-      const cx = lerp(exitInfo.x, dz.x, f);
-      const half = lerp(34, LEVELS[level].dzHalf + 95, f);
-      const x = cx + side * half;
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  }
-  ctx.restore();
-}
+      function showTouchMode(mode) {
+        if (mode === "flyover") {
+          touchLeftGroup.style.display = "none";
+          touchRightGroup.style.display = "none";
+          btnExit.style.display = "inline-flex";
+          btnExit.textContent = "WAIT FOR GREEN LIGHT…";
+          btnExit.classList.remove("green-ready");
+        } else if (mode === "canopy") {
+          touchLeftGroup.style.display = "flex";
+          touchRightGroup.style.display = "flex";
+          btnExit.style.display = "none";
+        } else {
+          touchLeftGroup.style.display = "none";
+          touchRightGroup.style.display = "none";
+          btnExit.style.display = "none";
+        }
+      }
 
-function drawPlane(){
-  const { x, y } = plane;
-  ctx.save();
-  ctx.translate(x, y);
-  // C-130 style silhouette, nose to the right
-  ctx.fillStyle = '#7d8894';
-  rr(-10, -13, 190, 26, 13); ctx.fill();                       // fuselage
-  ctx.beginPath();                                            // nose
-  ctx.moveTo(168, -13); ctx.quadraticCurveTo(196, -6, 196, 2);
-  ctx.quadraticCurveTo(196, 10, 170, 13); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#5d6873';                                   // tail fin
-  ctx.beginPath();
-  ctx.moveTo(-8, -12); ctx.lineTo(-26, -38); ctx.lineTo(-6, -38); ctx.lineTo(12, -12); ctx.closePath(); ctx.fill();
-  ctx.fillRect(-30, -40, 26, 5);                               // tailplane
-  ctx.fillStyle = '#6a7683';                                   // high wing
-  rr(52, -20, 74, 9, 4); ctx.fill();
-  ctx.fillStyle = '#49535d';                                   // engines + props
-  for (const ex of [60, 84, 108]){
-    ctx.fillRect(ex, -12, 10, 8);
-    ctx.fillRect(ex + 12, -20, 2.5, 24);
-  }
-  ctx.fillStyle = '#bfe3f5';                                   // cockpit glass
-  ctx.beginPath(); ctx.ellipse(178, -5, 8, 4.5, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#e8b13c';                                   // stripe
-  ctx.fillRect(-6, 4, 182, 4);
-  // open jump door at the rear + jumpmaster silhouette
-  ctx.fillStyle = '#2e3740';
-  ctx.fillRect(6, -8, 13, 19);
-  ctx.fillStyle = '#39434d';
-  ctx.beginPath(); ctx.arc(12, -2, 4.6, 0, 7); ctx.fill();
-  ctx.fillRect(9, -2, 6, 10);
-  ctx.restore();
+      function showBanner(text, isGreen) {
+        jmText.textContent = text;
+        jmBanner.classList.add("visible");
+        jmBanner.classList.toggle("green", !!isGreen);
+      }
 
-  // jump light
-  const gl = greenLight();
-  ctx.fillStyle = gl ? '#37d353' : '#e5484d';
-  ctx.beginPath(); ctx.arc(plane.x + 30, plane.y - 24, 5, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.85)';
-  ctx.font = 'bold 10px system-ui, Arial';
-  ctx.textAlign = 'center';
-  ctx.fillText(gl ? 'GREEN LIGHT' : 'RED LIGHT', plane.x + 30, plane.y - 36);
-}
+      function hideBanner() {
+        jmBanner.classList.remove("visible", "green");
+      }
 
-function drawBundle(b){
-  if (b.got) return;
-  ctx.strokeStyle = 'rgba(60,50,30,.8)'; ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(b.x - 11, b.y - 12); ctx.lineTo(b.x, b.y + 2);
-  ctx.moveTo(b.x + 11, b.y - 12); ctx.lineTo(b.x, b.y + 2);
-  ctx.stroke();
-  ctx.fillStyle = '#8a9a4b';
-  ctx.beginPath(); ctx.arc(b.x, b.y - 13, 12, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#6d5b34';
-  rr(b.x - 8, b.y + 1, 16, 13, 3); ctx.fill();
-  ctx.fillStyle = '#f2b705';
-  ctx.fillRect(b.x - 8, b.y + 6, 16, 3);
-}
+      function addPopup(x, y, text, color = "#ffffff", scale = 1) {
+        state.popups.push({ x, y, text, color, scale, life: 1.5, maxLife: 1.5 });
+      }
 
-function drawJumper(){
-  const j = jumper;
-  if (!j) return;
-  ctx.save();
-  ctx.translate(j.x, j.y);
+      function spawnBurst(x, y, color, count = 14, speed = 85) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const sp = speed * (0.45 + Math.random() * 0.75);
+          state.particles.push({
+            x, y,
+            vx: Math.cos(ang) * sp,
+            vy: Math.sin(ang) * sp - 20,
+            r: 2.8 + Math.random() * 3.2,
+            color,
+            life: 0.55 + Math.random() * 0.45,
+            maxLife: 1.0,
+            gravity: 120
+          });
+        }
+      }
 
-  if (j.phase === 'freefall'){
-    // static line back to the aircraft
-    ctx.strokeStyle = 'rgba(40,40,40,.55)'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(plane.x + 12 - j.x, plane.y + 8 - j.y); ctx.stroke();
-    // spread-eagle figure
-    ctx.strokeStyle = '#44512e'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(-11, -7); ctx.moveTo(0, 0); ctx.lineTo(11, -7);
-    ctx.moveTo(0, 3); ctx.lineTo(-8, 12); ctx.moveTo(0, 3); ctx.lineTo(8, 12);
-    ctx.stroke();
-    ctx.fillStyle = '#5a6636'; ctx.fillRect(-3.5, -4, 7, 10);
-    ctx.fillStyle = '#d9a066';
-    ctx.beginPath(); ctx.arc(0, -8, 4.6, 0, 7); ctx.fill();
-    ctx.fillStyle = '#3f4a24';
-    ctx.beginPath(); ctx.arc(0, -9.5, 4.8, Math.PI, 0); ctx.fill();
-    ctx.restore();
-    return;
-  }
+      function triggerExitAction(forced = false) {
+        if (state.mode !== "flyover" || state.plane.jumped) return;
+        // Prevent accidental jump before the aircraft even enters view
+        if (!forced && state.plane.x < 35) return;
 
-  // under canopy: swing around the canopy center
-  ctx.rotate(j.swing * 0.55);
-  const landed = state === 'landed';
-  // suspension lines
-  ctx.strokeStyle = 'rgba(50,45,35,.75)'; ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  for (const lx of [-30, -18, -6, 6, 18, 30]){
-    ctx.moveTo(lx, -34); ctx.lineTo(0, 0);
-  }
-  ctx.stroke();
-  // olive round canopy (T-11 style) with a scalloped skirt
-  ctx.fillStyle = '#66713c';
-  ctx.beginPath();
-  ctx.arc(0, -36, 36, Math.PI, 0);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#79854a';
-  ctx.beginPath(); ctx.arc(0, -36, 36, Math.PI, 0); ctx.lineTo(36, -36);
-  ctx.quadraticCurveTo(24, -30, 12, -36);
-  ctx.quadraticCurveTo(0, -30, -12, -36);
-  ctx.quadraticCurveTo(-24, -30, -36, -36);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#57632f';
-  ctx.fillRect(-3, -74, 6, 5); // apex vent
+        state.plane.jumped = true;
+        state.mode = "freefall";
+        sound.playExitDoor();
 
-  // jumper figure: helmet, torso, legs together (feet and knees together!)
-  const legSwing = landed ? 0 : Math.sin(time * 2.2) * 2.5 + j.swing * 10;
-  const flareLift = j.flareAnim * 4;
-  ctx.fillStyle = '#d9a066';
-  ctx.beginPath(); ctx.arc(0, 2, 5, 0, 7); ctx.fill();
-  ctx.fillStyle = '#3f4a24';
-  ctx.beginPath(); ctx.arc(0, 0.5, 5.4, Math.PI, 0); ctx.fill(); // helmet
-  ctx.fillStyle = '#5a6636';
-  rr(-4.5, 6, 9, 13, 3); ctx.fill();                              // torso + reserve
-  ctx.fillStyle = '#8a9a4b'; ctx.fillRect(-4.5, 11, 9, 4);        // reserve chute
-  ctx.strokeStyle = '#4a552c'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath();
-  if (landed && j.plf > 0){
-    // PLF roll: figure tipped over
-    ctx.moveTo(0, 16); ctx.lineTo(13, 22); ctx.moveTo(13, 22); ctx.lineTo(22, 17);
-  } else {
-    ctx.moveTo(-1.5, 18); ctx.lineTo(-2.5 + legSwing * 0.3, 30 - flareLift);
-    ctx.moveTo(1.5, 18); ctx.lineTo(2.5 + legSwing * 0.3, 30 - flareLift);
-  }
-  ctx.stroke();
-  ctx.restore();
+        const doorX = state.plane.x - 42;
+        const doorY = state.plane.y + 12;
+        const distFromOpt = doorX - state.exitOptimalX;
 
-  if (landed && j.plf === 2 && landingAnim < 0.9){
-    text('★', j.x + 16, j.y - 44 + Math.sin(time*9)*2, 15, '#f2b705');
-    text('★', j.x - 15, j.y - 38 + Math.cos(time*11)*2, 12, '#f2b705');
-  }
-}
+        if (forced) {
+          state.exitBonus = 25;
+          state.exitLabel = "Jumpmaster Push";
+          addPopup(doorX, doorY + 26, "OUT THE DOOR! +25", "#ffe066", 1.0);
+        } else if (state.plane.greenLight || Math.abs(distFromOpt) <= 78) {
+          state.exitBonus = 150;
+          state.exitLabel = "Green Light Exit";
+          addPopup(doorX, doorY + 26, "GREEN LIGHT! +150", "#6bffa8", 1.15);
+        } else if (distFromOpt < -78 && state.plane.callIndex >= 3) {
+          state.exitBonus = 60;
+          state.exitLabel = "Slightly Early Exit";
+          addPopup(doorX, doorY + 26, "EARLY EXIT +60", "#ffe066", 1.0);
+        } else if (distFromOpt < -78) {
+          state.exitBonus = 0;
+          state.exitLabel = "Red Light Jump!";
+          addPopup(doorX, doorY + 26, "RED LIGHT! EARLY +0", "#ff8d7a", 1.0);
+          state.shakeTime = 0.2;
+          state.shakeMag = 4;
+        } else {
+          state.exitBonus = 60;
+          state.exitLabel = "Late Exit";
+          addPopup(doorX, doorY + 26, "LATE EXIT +60", "#ffe066", 1.0);
+        }
 
-function drawParticles(){
-  for (const p of particles){
-    ctx.globalAlpha = clamp(p.life * 2, 0, 1);
-    ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 7); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-}
+        state.jumper = {
+          x: doorX,
+          y: doorY,
+          vx: state.jump.planeSpeed * 0.34,
+          vy: 34,
+          freefallTime: 0,
+          canopyOpen: false,
+          canopyScale: 0,
+          canopyVel: 0,
+          flareEnergy: 1.0,
+          flaring: false,
+          diving: false,
+          swingAngle: 0,
+          swingVel: 0,
+          steerDir: 0,
+          staticLineSnap: 0, // 0..1 recoil animation after deployment
+          landed: false,
+          landingGrade: null,
+          plfRoll: 0,
+          collapseProgress: 0,
+          canopyDir: 1
+        };
 
-function drawHUD(){
-  panel(10, 10, 300, 40, 'rgba(247,243,232,.92)');
-  text(LEVELS[level].name, 24, 30, 15, '#3f4a24', 'left');
-  text('SCORE ' + totalScore, 946, 30, 16, '#3f4a24', 'right');
-  if (state === 'canopy' || state === 'fall'){
-    // wind + altitude readouts
-    panel(10, 58, 252, 40, 'rgba(247,243,232,.92)');
-    const wk = windKnots(jumper.y);
-    const arrow = wk > 2 ? '→' : wk < -2 ? '←' : '·';
-    text('WIND ' + arrow + ' ' + Math.abs(wk) + ' KT', 24, 78, 14, wk > 16 ? '#c22f1d' : '#3f4a24', 'left');
-    text('ALT ' + altitudeFt(jumper.y) + ' FT', 946, 78, 14, '#3f4a24', 'right');
-    if (jumper.flareAnim > 0.4 && altitudeFt(jumper.y) < 260)
-      text('FLARE!', jumper.x, jumper.y - 92, 15, '#e8641e');
-  }
-  if (flashTimer > 0){
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 6;
-    text(flashMsg, W/2, 118, 21, '#ffffff');
-    ctx.restore();
-  }
-  if (muted) text('SOUND OFF (M)', 946, 104, 11, 'rgba(255,255,255,.8)', 'right');
-}
+        showTouchMode("freefall");
+        hideBanner();
+        hudDescent.textContent = "FREEFALL";
+      }
 
-function drawJumpmaster(){
-  if (state !== 'plane') return;
-  const msg = greenLight() && jmIndex >= JUMPMASTER.length
-    ? 'GREEN LIGHT — GO!  (SPACE)'
-    : JUMPMASTER[Math.min(jmIndex, JUMPMASTER.length - 1)];
-  panel(W/2 - 240, H - 118, 480, 46, 'rgba(29,42,30,.88)');
-  text(msg, W/2, H - 95, 19, greenLight() && jmIndex >= JUMPMASTER.length ? '#7be382' : '#f7f3e8');
-  text('Exit on the green light for the shortest ride to the DZ.', W/2, H - 66, 12.5, 'rgba(230,235,240,.75)');
-}
+      function evaluateLanding() {
+        const j = state.jumper;
+        const jump = state.jump;
+        const dist = Math.abs(j.x - jump.dzX);
+        const touchVy = j.vy;
 
-function drawLanded(){
-  if (!jumpScore) return;
-  panel(W/2 - 235, 128, 470, 252, 'rgba(247,243,232,.97)');
-  text(jumpScore.ring, W/2, 162, 21, '#c2510f');
-  text(jumpScore.soft, W/2, 194, 16, '#3f4a24');
-  ctx.strokeStyle = '#d8d0ba'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(W/2 - 190, 216); ctx.lineTo(W/2 + 190, 216); ctx.stroke();
-  const rows = [
-    ['Landing accuracy', jumpScore.ringPts],
-    ['Landing fall', jumpScore.softPts],
-    ['Glide corridor', jumpScore.corridorBonus],
-    ['Supply bundles', jumpScore.pickups]
-  ];
-  rows.forEach((r, i)=>{
-    text(r[0], W/2 - 190, 240 + i * 26, 14.5, '#5a5344', 'left');
-    text('+' + r[1], W/2 + 190, 240 + i * 26, 14.5, '#3f4a24', 'right');
-  });
-  text('JUMP TOTAL  ' + jumpScore.total, W/2, 240 + 4 * 26 + 4, 18, '#c2510f');
-  text(level >= LEVELS.length - 1 ? 'Press ENTER — wings ceremony' : 'Press ENTER for Jump ' + (level + 2), W/2, 240 + 4 * 26 + 32, 13, '#7a7462');
-}
+        // Determine DZ ring accuracy
+        let dzZone = "off";
+        let dzLabel = "OFF THE DZ";
+        let dzPoints = 0;
+        let inTrees = false;
 
-function drawWings(){
-  ctx.fillStyle = 'rgba(20,28,38,.55)'; ctx.fillRect(0, 0, W, H);
-  panel(W/2 - 300, 120, 600, 300, 'rgba(247,243,232,.98)');
-  // jump wings: shield + canopy + wings
-  ctx.save(); ctx.translate(W/2, 196);
-  ctx.fillStyle = '#c0c6cc';
-  for (const s of [-1, 1]){
-    ctx.beginPath();
-    ctx.moveTo(s * 14, 0);
-    ctx.quadraticCurveTo(s * 62, -20, s * 104, -8);
-    ctx.quadraticCurveTo(s * 62, 2, s * 104, 10);
-    ctx.quadraticCurveTo(s * 60, 12, s * 14, 12);
-    ctx.closePath(); ctx.fill();
-  }
-  ctx.fillStyle = '#8f979f';
-  ctx.beginPath(); ctx.arc(0, -2, 17, Math.PI, 0); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#e8641e';
-  ctx.fillRect(-2.5, -2, 5, 20);
-  ctx.beginPath(); ctx.arc(0, 21, 4, 0, 7); ctx.fill();
-  ctx.restore();
-  text('YOU EARNED YOUR WINGS', W/2, 262, 27, '#3f4a24');
-  text('Five jumps. Five landings. Airborne All The Way.', W/2, 296, 15, '#5a5344');
-  text('FINAL SCORE  ' + totalScore, W/2, 330, 20, '#c2510f');
-  text('Blue skies and soft landings, trooper.', W/2, 362, 14, '#7a7462');
-  text('Press ENTER to jump again', W/2, 392, 13, '#7a7462');
-}
+        if (dist <= jump.bullseyeRadius) {
+          dzZone = "bullseye";
+          dzLabel = "BULLSEYE!";
+          dzPoints = 500;
+        } else if (dist <= jump.innerRadius) {
+          dzZone = "inner";
+          dzLabel = "INNER RING";
+          dzPoints = 350;
+        } else if (dist <= jump.dzRadius) {
+          dzZone = "dz";
+          dzLabel = "ON THE DZ";
+          dzPoints = 200;
+        } else {
+          inTrees = dist > jump.dzRadius + 24;
+          dzLabel = inTrees ? "IN THE TREES!" : "OFF THE DZ";
+        }
 
-function drawTitle(){
-  ctx.fillStyle = 'rgba(20,28,38,.38)'; ctx.fillRect(0, 0, W, H);
-  panel(W/2 - 320, 108, 640, 300, 'rgba(247,243,232,.97)');
-  text('PARATROOPER', W/2, 158, 44, '#3f4a24');
-  text('STICK THE LANDING', W/2, 198, 24, '#c2510f');
-  text('Exit the aircraft on the green light. Ride the wind layers,', W/2, 244, 15, '#5a5344');
-  text('slip the clouds, stay on the glide corridor, and put your', W/2, 268, 15, '#5a5344');
-  text('boots on the DZ. Five jumps to earn your wings.', W/2, 292, 15, '#5a5344');
-  text('← → steer · ↓ flare before touchdown · ↑ slip to dive', W/2, 326, 13.5, '#7a7462');
-  text('Feet and knees together. Always.', W/2, 350, 13.5, '#7a7462');
-  panel(W/2 - 110, 366, 220, 34, '#e8641e');
-  text('PRESS SPACE TO STAND UP', W/2, 383, 14.5, '#ffffff');
-}
+        // Determine PLF / landing-fall grade
+        let gradeKey = "hard";
+        let gradeLabel = "FEET… KNEES… FACE!";
+        let gradePoints = 25;
 
-/* ---------- main draw ---------- */
-function draw(){
-  ctx.save();
-  if (shake > 0) ctx.translate(rand(-1,1) * shake * 9, rand(-1,1) * shake * 7);
-  drawSky();
-  for (const c of clouds) drawCloud(c, false);
-  drawGround();
-  drawCorridor();
-  for (const b of bundles) drawBundle(b);
-  if (state === 'plane' || state === 'fall') drawPlane();
-  drawJumper();
-  drawParticles();
-  ctx.restore();
+        if (inTrees) {
+          gradeKey = "trees";
+          gradeLabel = "TANGLED IN THE PINES!";
+          gradePoints = 0;
+          state.treeShakeSide = j.x < jump.dzX ? -1 : 1;
+          state.treeShakeTimer = 0.7;
+        } else if (touchVy <= PLF_STANDUP_VY) {
+          gradeKey = "standup";
+          gradeLabel = "STAND-UP LANDING!";
+          gradePoints = 300;
+        } else if (touchVy <= PLF_GOOD_VY) {
+          gradeKey = "plf";
+          gradeLabel = "GOOD PLF!";
+          gradePoints = 175;
+        }
 
-  drawHUD();
-  if (state === 'plane') drawJumpmaster();
-  if (state === 'title') drawTitle();
-  if (state === 'landed') drawLanded();
-  if (state === 'wings') drawWings();
-}
+        const corridorRatio = state.canopyTime > 0 ? clamp(state.corridorTime / state.canopyTime, 0, 1) : 0;
+        const corridorPoints = Math.round(corridorRatio * CORRIDOR_MAX_BONUS);
+        const supplyPoints = state.suppliesCollected * SUPPLY_BONUS;
+        const jumpTotal = state.exitBonus + corridorPoints + supplyPoints + dzPoints + gradePoints;
 
-/* ---------- main loop ---------- */
-let lastTs = 0;
-function frame(ts){
-  const dt = Math.min((ts - lastTs) / 1000 || 0, 0.05);
-  lastTs = ts;
-  update(dt);
-  draw();
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-</script>
+        state.totalScore += jumpTotal;
+        hudScore.textContent = state.totalScore.toLocaleString();
+
+        j.landed = true;
+        j.y = GROUND_Y;
+        j.vx = 0;
+        j.vy = 0;
+        j.landingGrade = gradeKey;
+        j.canopyDir = getWindAt(jump, GROUND_Y, state.time) >= 0 ? 1 : -1;
+
+        state.mode = "landed";
+        state.landedTimer = 1.45;
+        showTouchMode("landed");
+        sound.playLanding(gradeKey, dzZone !== "off");
+
+        // Impact particles & camera feedback
+        if (inTrees) {
+          spawnBurst(j.x, GROUND_Y - 36, "#2c6b34", 20, 110);
+          spawnBurst(j.x, GROUND_Y - 30, "#6e4e2a", 10, 75);
+          state.shakeTime = 0.32;
+          state.shakeMag = 7;
+        } else if (gradeKey === "standup") {
+          spawnBurst(j.x, GROUND_Y - 4, "#f7d452", 16, 95);
+        } else if (gradeKey === "plf") {
+          spawnBurst(j.x, GROUND_Y - 4, "#d8cfb8", 12, 70);
+          state.shakeTime = 0.14;
+          state.shakeMag = 3;
+        } else {
+          spawnBurst(j.x, GROUND_Y - 4, "#cbb994", 18, 105);
+          state.shakeTime = 0.34;
+          state.shakeMag = 8;
+        }
+
+        addPopup(
+          j.x,
+          GROUND_Y - 58,
+          dzZone === "off" ? dzLabel : `${dzLabel} +${dzPoints}`,
+          dzZone === "bullseye" ? "#ffe066" : (dzZone === "off" ? "#ff8d7a" : "#75ffb2"),
+          1.18
+        );
+        addPopup(
+          j.x,
+          GROUND_Y - 30,
+          gradeLabel,
+          gradeKey === "standup" ? "#75ffb2" : (gradeKey === "plf" ? "#ffe066" : "#ff9b8a"),
+          0.95
+        );
+
+        state.lastResult = {
+          jumpId: jump.id,
+          jumpName: jump.fullName,
+          shortName: jump.shortName,
+          exitLabel: state.exitLabel,
+          exitBonus: state.exitBonus,
+          corridorPct: Math.round(corridorRatio * 100),
+          corridorPoints,
+          suppliesCollected: state.suppliesCollected,
+          suppliesTotal: state.supplies.length,
+          supplyPoints,
+          dzZone,
+          dzLabel,
+          dzPoints,
+          gradeKey,
+          gradeLabel,
+          gradePoints,
+          jumpTotal,
+          touchdownFps: Math.round(touchVy * 0.45)
+        };
+        state.history.push(state.lastResult);
+      }
+
+      function openSummaryScreen() {
+        const r = state.lastResult;
+        state.mode = "summary";
+        sound.setAmbience(0, 0, 420);
+
+        document.getElementById("sumJumpEyebrow").textContent = `JUMP ${r.jumpId} OF ${JUMPS.length} · ${r.jumpName.toUpperCase()}`;
+        document.getElementById("sumHeading").textContent = r.dzLabel;
+
+        const badge = document.getElementById("sumGradeBanner");
+        badge.textContent = r.gradeLabel;
+        badge.className = "grade-banner " + (
+          r.gradeKey === "standup" ? "grade-green" :
+          r.gradeKey === "plf" ? "grade-gold" : "grade-coral"
+        );
+
+        const rowsEl = document.getElementById("sumScoreRows");
+        rowsEl.innerHTML = "";
+        const rows = [
+          ["Door Exit", r.exitLabel, r.exitBonus],
+          ["Glide Corridor", `${r.corridorPct}% inside`, r.corridorPoints],
+          ["Supply Drops", `${r.suppliesCollected}/${r.suppliesTotal} collected`, r.supplyPoints],
+          ["Drop Zone", r.dzLabel, r.dzPoints],
+          ["Landing Fall", r.gradeLabel, r.gradePoints]
+        ];
+        for (const [label, detail, pts] of rows) {
+          const div = document.createElement("div");
+          div.className = "score-row";
+          const left = document.createElement("span");
+          left.textContent = label;
+          const det = document.createElement("span");
+          det.className = "row-detail";
+          det.textContent = `(${detail})`;
+          left.appendChild(det);
+          const right = document.createElement("span");
+          right.className = "row-pts";
+          right.textContent = `+${pts}`;
+          div.appendChild(left);
+          div.appendChild(right);
+          rowsEl.appendChild(div);
+        }
+
+        document.getElementById("sumJumpPts").textContent = r.jumpTotal.toLocaleString();
+        document.getElementById("sumTotalPts").textContent = state.totalScore.toLocaleString();
+
+        // Paratrooper culture flavor line
+        let flavor = "Blue skies and soft landings, trooper.";
+        if (r.dzZone === "bullseye" && r.gradeKey === "standup") {
+          flavor = "Airborne All The Way! Textbook flare right onto the X — the Black Hats are impressed.";
+        } else if (r.dzZone !== "off" && r.gradeKey === "plf") {
+          flavor = "Feet and knees together! That five-point PLF soaked up the round canopy descent cleanly.";
+        } else if (r.gradeKey === "trees") {
+          flavor = "Good news: the static line worked. Bad news: you're shaking pinecones out of your risers.";
+        } else if (r.gradeKey === "hard") {
+          flavor = "Feet… knees… face! Remember to pull both toggles down into a flare right before touchdown.";
+        } else if (r.dzZone === "off") {
+          flavor = "Check the wind layers on the right edge — crab into the wind early to stay over the DZ.";
+        }
+        document.getElementById("sumFlavor").textContent = flavor;
+
+        const nextBtn = document.getElementById("btnNextJump");
+        if (state.jumpIdx + 1 < JUMPS.length) {
+          const upcoming = JUMPS[state.jumpIdx + 1];
+          nextBtn.textContent = `JUMP ${upcoming.id}: ${upcoming.shortName.toUpperCase()}`;
+        } else {
+          nextBtn.textContent = "CLAIM YOUR JUMP WINGS";
+        }
+
+        summaryOverlay.classList.remove("hidden");
+      }
+
+      function openWingsScreen() {
+        state.mode = "wings";
+        summaryOverlay.classList.add("hidden");
+        hud.classList.add("hidden");
+        sound.playWingsFanfare();
+
+        const total = state.totalScore;
+        let rank = "BASIC PARATROOPER · WINGS EARNED";
+        if (total >= 4800) rank = "MASTER JUMPER · GOLDEN CHUTE";
+        else if (total >= 3900) rank = "HONOR GRADUATE · AIRBORNE!";
+        else if (total >= 2900) rank = "QUALIFIED PARATROOPER · AATW";
+
+        const dzHits = state.history.filter((h) => h.dzZone !== "off").length;
+        document.getElementById("wingsRank").textContent = rank;
+        document.getElementById("wingsFinalScore").textContent = total.toLocaleString();
+        document.getElementById("wingsDzCount").textContent = `${dzHits}/${JUMPS.length}`;
+
+        const logEl = document.getElementById("wingsJumpLog");
+        logEl.innerHTML = "";
+        for (const h of state.history) {
+          const cell = document.createElement("div");
+          cell.className = "jump-log-cell";
+          const jn = document.createElement("div");
+          jn.className = "jnum";
+          jn.textContent = `J${h.jumpId}`;
+          const jp = document.createElement("div");
+          jp.className = "jpts";
+          jp.textContent = h.jumpTotal;
+          const jr = document.createElement("div");
+          jr.className = "jring";
+          jr.textContent = h.dzZone === "bullseye" ? "X-RING" : (h.dzZone === "off" ? "OFF DZ" : h.dzZone.toUpperCase());
+          cell.appendChild(jn);
+          cell.appendChild(jp);
+          cell.appendChild(jr);
+          logEl.appendChild(cell);
+        }
+
+        // Launch celebratory confetti across the canvas behind the wings card
+        state.confetti = [];
+        const colors = ["#f2b705", "#25bc74", "#4ea9e8", "#ffffff", "#e85d4a"];
+        for (let i = 0; i < 90; i++) {
+          state.confetti.push({
+            x: Math.random() * WORLD_W,
+            y: -20 - Math.random() * 260,
+            vx: (Math.random() - 0.5) * 60,
+            vy: 65 + Math.random() * 85,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 7,
+            w: 7 + Math.random() * 5,
+            h: 4 + Math.random() * 4,
+            color: colors[i % colors.length]
+          });
+        }
+
+        wingsOverlay.classList.remove("hidden");
+      }
+
+      /* =====================================================================
+         9. UPDATE LOOP (DELTA-TIME PHYSICS)
+         ===================================================================== */
+      function update(dt) {
+        state.time += dt;
+
+        // Animate title backdrop when on title screen
+        if (state.mode === "title") {
+          state.demo.planeX += 64 * dt;
+          if (state.demo.planeX > WORLD_W + 180) state.demo.planeX = -180;
+          state.demo.sway += dt * 1.4;
+          state.demo.jumperY += 22 * dt;
+          state.demo.jumperX += Math.sin(state.demo.sway * 0.7) * 28 * dt;
+          if (state.demo.jumperY > GROUND_Y - 24) {
+            state.demo.jumperY = 175;
+            state.demo.jumperX = 280 + Math.random() * 440;
+          }
+          sound.setAmbience(0, 0, 420);
+          return;
+        }
+
+        // Update celebration confetti on wings screen
+        if (state.mode === "wings") {
+          for (const c of state.confetti) {
+            c.x += c.vx * dt;
+            c.y += c.vy * dt;
+            c.rot += c.vrot * dt;
+            if (c.y > WORLD_H + 30) {
+              c.y = -20;
+              c.x = Math.random() * WORLD_W;
+            }
+          }
+          return;
+        }
+
+        if (state.paused || state.mode === "summary") {
+          sound.setAmbience(0, 0, 420);
+          return;
+        }
+
+        const jump = state.jump;
+        state.gustValue = computeGust(jump, state.time);
+        state.gustActive = Math.abs(state.gustValue) > jump.gustAmp * 0.68;
+
+        // Camera shake decay
+        if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+        if (state.treeShakeTimer > 0) state.treeShakeTimer = Math.max(0, state.treeShakeTimer - dt);
+
+        // Move C-130 across the top of the sky
+        const p = state.plane;
+        if (p.x < WORLD_W + 220) {
+          p.x += jump.planeSpeed * dt;
+          p.propPhase += dt * 36;
+        }
+
+        // Engine drone volume fades cleanly with aircraft distance from center
+        const planeOnScreen = clamp(1 - Math.abs(p.x - WORLD_W * 0.5) / 700, 0, 1);
+
+        // Drift clouds gently with their altitude wind layer
+        for (const c of state.clouds) {
+          const cw = getBaseLayerWind(jump, c.y);
+          c.x += cw * 0.14 * dt;
+          if (c.x < -140) c.x = WORLD_W + 140;
+          if (c.x > WORLD_W + 140) c.x = -140;
+        }
+
+        // Drift ambient wind streaks
+        for (const s of state.windStreaks) {
+          const w = getWindAt(jump, s.y, state.time);
+          s.x += w * 1.45 * dt;
+          if (s.x > WORLD_W + 120) s.x = -120;
+          if (s.x < -120) s.x = WORLD_W + 120;
+        }
+
+        // Drift supply bundles once jumper exits (or gently sway during flyover)
+        for (const sup of state.supplies) {
+          sup.sway += dt * 2.1;
+          if (sup.collected) {
+            sup.chuteDriftY -= 26 * dt;
+            continue;
+          }
+          if (!sup.landed && (state.mode === "freefall" || state.mode === "canopy")) {
+            const sw = getWindAt(jump, sup.y, state.time);
+            sup.x = clamp(sup.x + sw * 0.22 * dt, 70, WORLD_W - 70);
+            sup.y += sup.vy * dt;
+            if (sup.y >= GROUND_Y - 6) {
+              sup.y = GROUND_Y - 6;
+              sup.landed = true;
+              spawnBurst(sup.x, GROUND_Y - 2, "#d8cfb8", 6, 40);
+            }
+          }
+        }
+
+        // ---- PHASE: FLYOVER ----
+        if (state.mode === "flyover") {
+          const doorX = p.x - 42;
+          const approachStart = -110;
+          const greenStart = state.exitOptimalX - 70;
+          const greenEnd = state.exitOptimalX + 75;
+          const frac = clamp((doorX - approachStart) / (greenStart - approachStart), 0, 1);
+
+          // Trigger Jumpmaster call sequence
+          for (let i = 0; i < JUMPMASTER_CALLS.length; i++) {
+            if (frac >= JUMPMASTER_CALLS[i].frac && p.callIndex < i) {
+              p.callIndex = i;
+              showBanner(JUMPMASTER_CALLS[i].text, false);
+              sound.playJumpmasterCall();
+              if (i >= 3) {
+                btnExit.textContent = "STAND IN THE DOOR…";
+              }
+            }
+          }
+
+          // Green Light window
+          const inGreen = doorX >= greenStart && doorX <= greenEnd;
+          if (inGreen && !p.greenLight) {
+            p.greenLight = true;
+            showBanner("GREEN LIGHT — GO! GO! GO!", true);
+            sound.playGreenLight();
+            btnExit.textContent = "GO! EXIT NOW! (SPACE)";
+            btnExit.classList.add("green-ready");
+          } else if (!inGreen && p.greenLight) {
+            p.greenLight = false;
+            showBanner("JUMP NOW — PASSING DZ!", false);
+            btnExit.textContent = "EXIT DOOR NOW!";
+            btnExit.classList.remove("green-ready");
+          }
+
+          // Safety auto-exit before aircraft leaves the drop run
+          if (doorX >= Math.min(875, state.exitOptimalX + 240)) {
+            triggerExitAction(true);
+          }
+
+          sound.setAmbience(0.055 * planeOnScreen, 0.01, 340);
+          updateHudTelemetry(PLANE_Y);
+        }
+
+        // ---- PHASE: STATIC-LINE FREEFALL ----
+        else if (state.mode === "freefall") {
+          const j = state.jumper;
+          j.freefallTime += dt;
+          const wind = getWindAt(jump, j.y, state.time);
+          j.vx += (wind * 0.45 - j.vx) * Math.min(1, dt * 1.8);
+          j.vy = Math.min(125, j.vy + 78 * dt);
+          j.x = clamp(j.x + j.vx * dt, 30, WORLD_W - 30);
+          j.y += j.vy * dt;
+
+          // Subtle air streak particles in freefall
+          if (Math.random() < 0.45) {
+            state.particles.push({
+              x: j.x + (Math.random() - 0.5) * 14,
+              y: j.y + 8,
+              vx: -j.vx * 0.2,
+              vy: -65,
+              r: 2,
+              color: "rgba(255,255,255,0.65)",
+              life: 0.26,
+              maxLife: 0.26,
+              gravity: 0
+            });
+          }
+
+          if (j.freefallTime >= FREEFALL_DURATION) {
+            j.canopyOpen = true;
+            j.canopyScale = 0.14;
+            j.canopyVel = 6.2; // springy billow overshoot
+            j.vy = jump.baseVy * 0.72;
+            state.mode = "canopy";
+            sound.playCanopyPop();
+            showTouchMode("canopy");
+            addPopup(j.x, j.y - 42, "GOOD CANOPY!", "#ffffff", 1.05);
+            spawnBurst(j.x, j.y - 34, "#ffffff", 10, 55);
+          }
+
+          sound.setAmbience(0.045 * planeOnScreen, 0.06, 780);
+          updateHudTelemetry(j.y);
+        }
+
+        // ---- PHASE: UNDER CANOPY ----
+        else if (state.mode === "canopy") {
+          const j = state.jumper;
+          state.canopyTime += dt;
+
+          // Spring animation for round canopy opening
+          const springForce = (1.0 - j.canopyScale) * 44;
+          j.canopyVel = (j.canopyVel + springForce * dt) * Math.pow(0.08, dt);
+          j.canopyScale = clamp(j.canopyScale + j.canopyVel * dt, 0.12, 1.25);
+          if (j.staticLineSnap < 1) j.staticLineSnap = Math.min(1, j.staticLineSnap + dt * 2.2);
+
+          // Check cloud turbulence overlap
+          state.inCloud = false;
+          for (const c of state.clouds) {
+            const dx = (j.x - c.x) / (c.rx * 0.92);
+            const dy = (j.y - 22 - c.y) / (c.ry * 1.12);
+            if (dx * dx + dy * dy <= 1.0) {
+              state.inCloud = true;
+              break;
+            }
+          }
+
+          // Steering input (-1..+1)
+          const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+          j.steerDir = steer;
+          j.diving = input.dive && !input.flare;
+          const wantsFlare = input.flare && !j.diving;
+
+          // Flare reserve management
+          if (wantsFlare && j.flareEnergy > 0.02) {
+            j.flaring = true;
+            j.flareEnergy = Math.max(0, j.flareEnergy - FLARE_DRAIN_RATE * dt);
+          } else {
+            j.flaring = false;
+            j.flareEnergy = Math.min(1, j.flareEnergy + FLARE_RECHARGE_RATE * dt);
+          }
+
+          // Vertical descent physics
+          let targetVy = jump.baseVy;
+          if (j.flaring) {
+            // Smoothly taper lift when reserve nears empty
+            const liftPower = clamp(j.flareEnergy / 0.16, 0.25, 1);
+            targetVy = lerp(jump.baseVy * 0.85, FLARE_TARGET_VY, liftPower);
+          } else if (j.diving) {
+            targetVy = jump.baseVy * 1.48;
+          }
+          if (state.inCloud) {
+            targetVy += Math.sin(state.time * 9.5) * 6;
+          }
+          const vyRate = j.flaring ? 6.8 : 4.2;
+          j.vy += (targetVy - j.vy) * Math.min(1, dt * vyRate);
+
+          // Horizontal slip + wind layer + gust + cloud turbulence
+          const wind = getWindAt(jump, j.y, state.time);
+          const turbDrift = state.inCloud
+            ? Math.sin(state.time * 5.8 + 0.7) * jump.turbulenceAmp
+            : 0;
+          const steerAuthority = STEER_MAX_SPEED + (j.diving ? DIVE_STEER_BONUS : 0);
+          const targetVx = steer * steerAuthority + wind + turbDrift;
+
+          j.vx += (targetVx - j.vx) * Math.min(1, dt * HORIZ_RESP);
+          j.x = clamp(j.x + j.vx * dt, 24, WORLD_W - 24);
+          j.y += j.vy * dt;
+
+          // Pendulum canopy sway
+          const targetSwing = clamp(-steer * 0.24 - (wind + turbDrift) * 0.0014, -0.34, 0.34)
+            + (state.inCloud ? Math.sin(state.time * 14) * 0.08 : 0);
+          j.swingVel += (targetSwing - j.swingAngle) * 18 * dt;
+          j.swingVel *= Math.pow(0.06, dt);
+          j.swingAngle += j.swingVel * dt;
+
+          // Cloud turbulence feedback
+          if (state.inCloud) {
+            state.shakeTime = 0.08;
+            state.shakeMag = 2.6;
+            if (Math.random() < 0.5) {
+              state.particles.push({
+                x: j.x + (Math.random() - 0.5) * 44,
+                y: j.y - 26 + (Math.random() - 0.5) * 18,
+                vx: wind * 0.4 + (Math.random() - 0.5) * 30,
+                vy: -12 + (Math.random() - 0.5) * 20,
+                r: 5 + Math.random() * 6,
+                color: THEMES[jump.theme].isNight ? "rgba(170,200,245,0.32)" : "rgba(255,255,255,0.58)",
+                life: 0.45,
+                maxLife: 0.45,
+                gravity: -8
+              });
+            }
+          }
+
+          // Check Glide Corridor bonus
+          const corr = getCorridorBoundsAtY(j.y);
+          state.inCorridor = Math.abs(j.x - corr.cx) <= corr.halfW;
+          if (state.inCorridor) {
+            state.corridorTime += dt;
+          }
+
+          // Check Supply Bundle pickups
+          for (const sup of state.supplies) {
+            if (sup.collected || sup.landed) continue;
+            const dx = j.x - sup.x;
+            const dy = (j.y - 14) - sup.y;
+            if (dx * dx + dy * dy <= 34 * 34) {
+              sup.collected = true;
+              state.suppliesCollected++;
+              hudSupplies.textContent = `${state.suppliesCollected}/${state.supplies.length}`;
+              sound.playSupplyPickup();
+              spawnBurst(sup.x, sup.y, "#f7c426", 16, 100);
+              addPopup(sup.x, sup.y - 16, `+${SUPPLY_BONUS} SUPPLY!`, "#ffe066", 1.1);
+            }
+          }
+
+          // Ambient wind & engine audio
+          const windVol = state.inCloud ? 0.075 : (j.diving ? 0.05 : (j.flaring ? 0.018 : 0.032));
+          const windFreq = state.inCloud ? 310 : (j.diving ? 690 : (j.flaring ? 260 : 440));
+          sound.setAmbience(0.035 * planeOnScreen, windVol, windFreq);
+
+          // Check touchdown
+          if (j.y >= GROUND_Y) {
+            evaluateLanding();
+          }
+
+          updateHudTelemetry(j.y);
+        }
+
+        // ---- PHASE: LANDED ANIMATION SETTLE ----
+        else if (state.mode === "landed") {
+          const j = state.jumper;
+          j.collapseProgress = Math.min(1, j.collapseProgress + dt * 1.45);
+          if (j.landingGrade === "plf") {
+            j.plfRoll = Math.min(1, j.plfRoll + dt * 2.1);
+          }
+          sound.setAmbience(0.02 * planeOnScreen, 0.008, 300);
+
+          state.landedTimer -= dt;
+          if (state.landedTimer <= 0) {
+            openSummaryScreen();
+          }
+        }
+
+        // Update particles & floating popups
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            state.particles.splice(i, 1);
+            continue;
+          }
+          pt.vy += pt.gravity * dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+        }
+
+        for (let i = state.popups.length - 1; i >= 0; i--) {
+          const pop = state.popups[i];
+          pop.life -= dt;
+          if (pop.life <= 0) {
+            state.popups.splice(i, 1);
+            continue;
+          }
+          pop.y -= 28 * dt;
+        }
+      }
+
+      function updateHudTelemetry(currentY) {
+        const altFt = Math.max(0, Math.round(((GROUND_Y - currentY) / DROP_HEIGHT) * MAX_ALT_FT));
+        hudAlt.textContent = `${altFt.toLocaleString()} ft`;
+
+        const windNow = getWindAt(state.jump, currentY, state.time);
+        const kt = windToKnots(windNow);
+        const arrow = Math.abs(windNow) < 4 ? "·" : (windNow > 0 ? "→" : "←");
+        hudWind.textContent = `${kt} kt ${arrow}`;
+        hudGust.classList.toggle("active", state.gustActive);
+
+        if (state.mode === "canopy" && state.jumper) {
+          const j = state.jumper;
+          hudFlareFill.style.width = `${Math.round(j.flareEnergy * 100)}%`;
+          hudFlareFill.style.background = j.flareEnergy < 0.25
+            ? "linear-gradient(90deg, #e85d4a, #f2b705)"
+            : "linear-gradient(90deg, #1ea866, #59d68e)";
+
+          if (j.vy <= PLF_STANDUP_VY) {
+            hudDescent.textContent = "SOFT · STAND-UP";
+            hudDescent.className = "descent-tag descent-soft";
+          } else if (j.vy <= PLF_GOOD_VY) {
+            hudDescent.textContent = "PLF SPEED";
+            hudDescent.className = "descent-tag descent-plf";
+          } else {
+            hudDescent.textContent = "FAST · FLARE!";
+            hudDescent.className = "descent-tag descent-hard";
+          }
+        }
+      }
+
+      /* =====================================================================
+         10. CANVAS RENDERING (CLEAN FLAT OPEN-ARCADE ART)
+         ===================================================================== */
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        canvas.width = Math.round(vw * dpr);
+        canvas.height = Math.round(vh * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        state.viewW = vw;
+        state.viewH = vh;
+        state.scale = Math.min(vw / WORLD_W, vh / WORLD_H);
+        state.offsetX = (vw - WORLD_W * state.scale) * 0.5;
+        state.offsetY = (vh - WORLD_H * state.scale) * 0.5;
+      }
+
+      function render() {
+        const theme = state.mode === "title" ? THEMES.morning : THEMES[state.jump.theme];
+        const minX = -state.offsetX / state.scale - 40;
+        const maxX = (state.viewW - state.offsetX) / state.scale + 40;
+        const minY = -state.offsetY / state.scale - 40;
+        const maxY = (state.viewH - state.offsetY) / state.scale + 40;
+
+        ctx.save();
+        ctx.translate(state.offsetX, state.offsetY);
+        ctx.scale(state.scale, state.scale);
+
+        // Apply camera micro-shake if active
+        if (state.shakeTime > 0) {
+          const sx = (Math.random() - 0.5) * 2 * state.shakeMag;
+          const sy = (Math.random() - 0.5) * 2 * state.shakeMag;
+          ctx.translate(sx, sy);
+        }
+
+        // 1. Sky Gradient
+        drawSky(theme, minX, maxX, minY, maxY);
+
+        // 2. Distant Hills & Horizon
+        drawHills(theme, minX, maxX, maxY);
+
+        if (state.mode === "title") {
+          drawTitleBackdrop(theme);
+          ctx.restore();
+          return;
+        }
+
+        // 3. Wind Streak Ribbons
+        drawWindStreaks(theme);
+
+        // 4. Dashed Gold Glide Corridor
+        drawGlideCorridor(theme);
+
+        // 5. Ground, DZ Rings, Marker Panels, Windsock & Trees
+        drawGroundAndDZ(theme, minX, maxX, maxY);
+
+        // 6. Supply Bundles on Mini-Parachutes
+        drawSupplies(theme);
+
+        // 7. C-130 Transport Aircraft
+        if (state.plane.x > -240 && state.plane.x < WORLD_W + 240) {
+          drawC130(state.plane.x, state.plane.y, state.plane.propPhase, state.plane.greenLight, theme.isNight);
+        }
+
+        // 8. Static Line (during freefall & quick recoil right after canopy pop)
+        if (state.jumper && (state.mode === "freefall" || (state.mode === "canopy" && state.jumper.staticLineSnap < 1))) {
+          drawStaticLine();
+        }
+
+        // 9. Jumper & Olive Round Canopy
+        if (state.jumper) {
+          drawJumperAndCanopy(theme);
+        }
+
+        // 10. Cloud Banks (drawn partly overlapping jumper for atmospheric depth!)
+        drawClouds(theme);
+
+        // 11. Particles & Floating Score Popups
+        drawParticlesAndPopups();
+
+        // 12. Right-Edge Wind Layer Ladder (clean tactical instrument)
+        if (state.mode === "flyover" || state.mode === "freefall" || state.mode === "canopy") {
+          drawWindLayerLadder(theme);
+        }
+
+        // 13. Celebration Confetti (Wings screen)
+        if (state.mode === "wings") {
+          drawConfetti();
+        }
+
+        ctx.restore();
+      }
+
+      function drawSky(theme, minX, maxX, minY, maxY) {
+        const grad = ctx.createLinearGradient(0, minY, 0, GROUND_Y);
+        grad.addColorStop(0, theme.skyTop);
+        grad.addColorStop(0.55, theme.skyMid);
+        grad.addColorStop(1, theme.skyLow);
+        ctx.fillStyle = grad;
+        ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+
+        // Stars & Crescent Moon on Night Jump 4
+        if (theme.isNight) {
+          for (const st of state.stars) {
+            const alpha = 0.45 + 0.5 * Math.sin(state.time * 2.1 + st.twinkle);
+            ctx.fillStyle = `rgba(235, 244, 255, ${alpha.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Crescent moon
+          ctx.save();
+          ctx.fillStyle = theme.sunColor;
+          ctx.beginPath();
+          ctx.arc(theme.sunX, theme.sunY, theme.sunR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = theme.skyTop;
+          ctx.beginPath();
+          ctx.arc(theme.sunX + 12, theme.sunY - 6, theme.sunR * 0.86, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          // Warm sun halo + disc (dramatic rising sun on Jump 5!)
+          const halo = ctx.createRadialGradient(
+            theme.sunX, theme.sunY, theme.sunR * 0.3,
+            theme.sunX, theme.sunY, theme.sunR * 2.6
+          );
+          halo.addColorStop(0, "rgba(255, 245, 195, 0.55)");
+          halo.addColorStop(1, "rgba(255, 245, 195, 0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(theme.sunX, theme.sunY, theme.sunR * 2.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = theme.sunColor;
+          ctx.beginPath();
+          ctx.arc(theme.sunX, theme.sunY, theme.sunR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawHills(theme, minX, maxX, maxY) {
+        // Far ridge
+        ctx.fillStyle = theme.hillFar;
+        ctx.beginPath();
+        ctx.moveTo(minX, GROUND_Y);
+        for (let x = minX; x <= maxX + 120; x += 120) {
+          const y = GROUND_Y - 56 - Math.sin(x * 0.0055 + 0.6) * 28 - Math.cos(x * 0.011) * 14;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(maxX + 120, maxY);
+        ctx.lineTo(minX, maxY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Closer rolling hills
+        ctx.fillStyle = theme.hillMid;
+        ctx.beginPath();
+        ctx.moveTo(minX, GROUND_Y);
+        for (let x = minX; x <= maxX + 90; x += 90) {
+          const y = GROUND_Y - 26 - Math.sin(x * 0.0085 + 2.2) * 16;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(maxX + 90, maxY);
+        ctx.lineTo(minX, maxY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawWindStreaks(theme) {
+        ctx.save();
+        ctx.lineCap = "round";
+        for (const s of state.windStreaks) {
+          const w = getWindAt(state.jump, s.y, state.time);
+          const dir = w >= 0 ? 1 : -1;
+          const speedRatio = clamp(Math.abs(w) / 70, 0.25, 1.2);
+          ctx.strokeStyle = theme.isNight
+            ? `rgba(170, 210, 255, ${(s.alpha * 0.65).toFixed(2)})`
+            : `rgba(255, 255, 255, ${(s.alpha * speedRatio).toFixed(2)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y);
+          ctx.lineTo(s.x + dir * s.len * speedRatio, s.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawGlideCorridor(theme) {
+        const steps = 22;
+        const leftPts = [];
+        const rightPts = [];
+        for (let i = 0; i <= steps; i++) {
+          const y = lerp(PLANE_Y + 68, GROUND_Y, i / steps);
+          const b = getCorridorBoundsAtY(y);
+          leftPts.push({ x: b.cx - b.halfW, y });
+          rightPts.push({ x: b.cx + b.halfW, y });
+        }
+
+        // Soft warm corridor fill (brightens slightly when jumper is inside)
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(leftPts[0].x, leftPts[0].y);
+        for (let i = 1; i <= steps; i++) ctx.lineTo(leftPts[i].x, leftPts[i].y);
+        for (let i = steps; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
+        ctx.closePath();
+        const fillAlpha = state.inCorridor ? 0.16 : 0.075;
+        ctx.fillStyle = theme.isNight
+          ? `rgba(255, 214, 90, ${fillAlpha})`
+          : `rgba(255, 212, 64, ${fillAlpha})`;
+        ctx.fill();
+
+        // Dashed gold rails
+        ctx.strokeStyle = state.inCorridor ? "#ffe36e" : theme.corridorColor;
+        ctx.globalAlpha = state.inCorridor ? 0.92 : 0.62;
+        ctx.lineWidth = state.inCorridor ? 3.2 : 2.4;
+        ctx.setLineDash([10, 9]);
+        ctx.lineDashOffset = -state.time * 24;
+
+        ctx.beginPath();
+        ctx.moveTo(leftPts[0].x, leftPts[0].y);
+        for (let i = 1; i <= steps; i++) ctx.lineTo(leftPts[i].x, leftPts[i].y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(rightPts[0].x, rightPts[0].y);
+        for (let i = 1; i <= steps; i++) ctx.lineTo(rightPts[i].x, rightPts[i].y);
+        ctx.stroke();
+
+        // Subtle green-light drop-zone release gate above corridor during flyover
+        if (state.mode === "flyover") {
+          ctx.setLineDash([]);
+          ctx.globalAlpha = state.plane.greenLight ? 0.9 : 0.45;
+          ctx.fillStyle = state.plane.greenLight ? "#4fff9b" : "#ffd859";
+          ctx.beginPath();
+          ctx.roundRect(state.exitOptimalX - 38, PLANE_Y + 34, 76, 8, 4);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawGroundAndDZ(theme, minX, maxX, maxY) {
+        const jump = state.jump;
+
+        // Ground meadow strip
+        const gGrad = ctx.createLinearGradient(0, GROUND_Y - 4, 0, maxY);
+        gGrad.addColorStop(0, theme.groundTop);
+        gGrad.addColorStop(1, theme.groundBot);
+        ctx.fillStyle = gGrad;
+        ctx.fillRect(minX, GROUND_Y - 4, maxX - minX, maxY - GROUND_Y + 12);
+
+        // Crisp grass horizon edge
+        ctx.fillStyle = theme.isNight ? "#245448" : "#62ba5e";
+        ctx.fillRect(minX, GROUND_Y - 6, maxX - minX, 6);
+
+        // ---- Drop Zone Target Rings (drawn as flat perspective bands on the grass) ----
+        const dzX = jump.dzX;
+
+        // Outer DZ meadow pad
+        ctx.fillStyle = theme.isNight ? "#254d42" : "#6ec763";
+        ctx.beginPath();
+        ctx.ellipse(dzX, GROUND_Y + 4, jump.dzRadius, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = theme.isNight ? "#7df5c4" : "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Inner Ring
+        ctx.fillStyle = theme.isNight ? "#2d6152" : "#8bd977";
+        ctx.beginPath();
+        ctx.ellipse(dzX, GROUND_Y + 4, jump.innerRadius, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#f2b705";
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        // Bullseye X-Ring
+        ctx.fillStyle = "#f2b705";
+        ctx.beginPath();
+        ctx.ellipse(dzX, GROUND_Y + 4, jump.bullseyeRadius, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.ellipse(dzX, GROUND_Y + 4, jump.bullseyeRadius * 0.42, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ground Marker Panels (VS-17 style air-to-ground panels)
+        ctx.fillStyle = "#fff5d6";
+        ctx.fillRect(dzX - jump.dzRadius - 18, GROUND_Y - 2, 12, 5);
+        ctx.fillRect(dzX + jump.dzRadius + 6, GROUND_Y - 2, 12, 5);
+
+        // Night Jump 4 glowing DZ chem-light beacons!
+        if (theme.isNight) {
+          const pulse = 0.65 + 0.35 * Math.sin(state.time * 5.2);
+          const beacons = [
+            [dzX - jump.dzRadius, "#ffae38"],
+            [dzX - jump.innerRadius, "#4dffaa"],
+            [dzX, "#ffe866"],
+            [dzX + jump.innerRadius, "#4dffaa"],
+            [dzX + jump.dzRadius, "#ffae38"]
+          ];
+          for (const [bx, col] of beacons) {
+            const glow = ctx.createRadialGradient(bx, GROUND_Y, 1, bx, GROUND_Y, 22);
+            glow.addColorStop(0, col);
+            glow.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.save();
+            ctx.globalAlpha = pulse * 0.75;
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(bx, GROUND_Y, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(bx, GROUND_Y - 1, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // ---- DZ Control Tent (small flat prop for scale) ----
+        const tentX = dzX - jump.dzRadius - 26;
+        ctx.fillStyle = theme.isNight ? "#2a3c2d" : "#566e43";
+        ctx.beginPath();
+        ctx.moveTo(tentX - 18, GROUND_Y);
+        ctx.lineTo(tentX, GROUND_Y - 22);
+        ctx.lineTo(tentX + 18, GROUND_Y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = theme.isNight ? "#ffd26e" : "#3a4b2d";
+        ctx.fillRect(tentX - 4, GROUND_Y - 10, 8, 10);
+
+        // ---- Animated DZ Windsock ----
+        drawWindsock(dzX + jump.dzRadius + 22, GROUND_Y, getWindAt(jump, GROUND_Y, state.time), theme.isNight);
+
+        // ---- Pine Tree Lines flanking the DZ ----
+        for (const t of state.trees) {
+          let sway = 0;
+          if (state.treeShakeTimer > 0 && t.side === state.treeShakeSide) {
+            sway = Math.sin(state.time * 42) * state.treeShakeTimer * 8;
+          }
+          drawPineTree(t.x, GROUND_Y, t.w, t.h, theme, sway);
+        }
+
+        // Clean DZ label painted under the grass line
+        ctx.save();
+        ctx.font = "900 11px ui-rounded, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = theme.isNight ? "rgba(195,235,220,0.75)" : "rgba(255,255,255,0.82)";
+        ctx.fillText("DROP ZONE", dzX, GROUND_Y + 34);
+        ctx.restore();
+      }
+
+      function drawWindsock(x, y, surfaceWind, isNight) {
+        const poleH = 44;
+        ctx.save();
+        // Pole
+        ctx.strokeStyle = isNight ? "#9bb3cc" : "#526373";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y - poleH);
+        ctx.stroke();
+
+        // Sock physics driven by surface wind speed & direction
+        const dir = surfaceWind >= 0 ? 1 : -1;
+        const mag = clamp(Math.abs(surfaceWind) / 55, 0.15, 1.0);
+        const sockLen = 28 + mag * 10;
+        const droop = (1 - mag) * 16;
+        const flutter = Math.sin(state.time * (8 + mag * 10)) * (2 + mag * 3.5);
+
+        const segs = 4;
+        const topY = y - poleH + 3;
+        for (let i = 0; i < segs; i++) {
+          const t0 = i / segs;
+          const t1 = (i + 1) / segs;
+          const x0 = x + dir * (t0 * sockLen);
+          const x1 = x + dir * (t1 * sockLen);
+          const y0 = topY + droop * t0 * t0 + flutter * t0;
+          const y1 = topY + droop * t1 * t1 + flutter * t1;
+          const r0 = lerp(6, 2.5, t0);
+          const r1 = lerp(6, 2.5, t1);
+
+          ctx.fillStyle = i % 2 === 0 ? "#ff682e" : "#ffffff";
+          ctx.beginPath();
+          ctx.moveTo(x0, y0 - r0);
+          ctx.lineTo(x1, y1 - r1);
+          ctx.lineTo(x1, y1 + r1);
+          ctx.lineTo(x0, y0 + r0);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawPineTree(x, y, w, h, theme, sway) {
+        ctx.save();
+        ctx.translate(x, y);
+        // Trunk
+        ctx.fillStyle = theme.isNight ? "#221a16" : "#61442c";
+        ctx.fillRect(-3.5, -12, 7, 13);
+
+        // 3 chunky rounded pine tiers
+        const tiers = 3;
+        for (let i = 0; i < tiers; i++) {
+          const t = i / tiers;
+          const ty = -10 - t * (h * 0.56);
+          const tw = w * (1 - t * 0.28);
+          const th = h * 0.44;
+          const ox = sway * (0.3 + t * 0.7);
+          ctx.fillStyle = i === 0 ? theme.treeDark : theme.treeLit;
+          ctx.beginPath();
+          ctx.moveTo(ox, ty - th);
+          ctx.quadraticCurveTo(ox + tw * 0.65, ty - th * 0.2, ox + tw * 0.52, ty);
+          ctx.lineTo(ox - tw * 0.52, ty);
+          ctx.quadraticCurveTo(ox - tw * 0.65, ty - th * 0.2, ox, ty - th);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawC130(x, y, propPhase, greenLight, isNight) {
+        ctx.save();
+        ctx.translate(x, y + Math.sin(state.time * 3.1) * 2.2);
+
+        // Tail fin
+        ctx.fillStyle = isNight ? "#3f4f61" : "#67786a";
+        ctx.beginPath();
+        ctx.moveTo(-64, -4);
+        ctx.lineTo(-84, -36);
+        ctx.lineTo(-68, -36);
+        ctx.lineTo(-44, -6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Main fuselage (chunky rounded C-130 silhouette)
+        ctx.fillStyle = isNight ? "#4f6073" : "#7d8f7e";
+        ctx.beginPath();
+        ctx.roundRect(-72, -13, 146, 26, [12, 20, 14, 8]);
+        ctx.fill();
+
+        // Belly shading
+        ctx.fillStyle = isNight ? "#354454" : "#5d6e5f";
+        ctx.beginPath();
+        ctx.roundRect(-68, 3, 138, 10, [0, 0, 12, 8]);
+        ctx.fill();
+
+        // Cockpit windshield
+        ctx.fillStyle = isNight ? "#ffe184" : "#22384c";
+        ctx.beginPath();
+        ctx.roundRect(48, -9, 18, 9, [3, 8, 2, 2]);
+        ctx.fill();
+
+        // High wing + engine nacelles
+        ctx.fillStyle = isNight ? "#3a4959" : "#617364";
+        ctx.beginPath();
+        ctx.roundRect(-18, -17, 46, 8, 4);
+        ctx.fill();
+
+        // Two visible side turboprop nacelles & spinning prop discs
+        const propXs = [4, 24];
+        for (let i = 0; i < propXs.length; i++) {
+          const px = propXs[i];
+          ctx.fillStyle = isNight ? "#2f3d4c" : "#4f5e52";
+          ctx.beginPath();
+          ctx.roundRect(px - 8, -11, 16, 7, 3);
+          ctx.fill();
+          // Spinning blades
+          const bladeH = 8 + Math.sin(propPhase + i * 2.1) * 7;
+          ctx.strokeStyle = isNight ? "rgba(210,230,255,0.65)" : "rgba(40,54,66,0.65)";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(px + 9, -7.5 - bladeH);
+          ctx.lineTo(px + 9, -7.5 + bladeH);
+          ctx.stroke();
+        }
+
+        // Open paratroop jump door
+        ctx.fillStyle = "#182430";
+        ctx.beginPath();
+        ctx.roundRect(-48, -4, 13, 15, 3);
+        ctx.fill();
+
+        // Jump light lamp above the door (RED -> bright GREEN)
+        const lampColor = greenLight ? "#3dff8b" : "#ff4d3d";
+        ctx.save();
+        ctx.fillStyle = lampColor;
+        ctx.shadowColor = lampColor;
+        ctx.shadowBlur = greenLight ? 14 : 8;
+        ctx.beginPath();
+        ctx.arc(-41.5, -8.5, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Wingtip & tail nav strobe (especially crisp on Night Jump 4)
+        const strobeOn = Math.sin(state.time * 9) > 0.7;
+        if (isNight || strobeOn) {
+          ctx.fillStyle = strobeOn ? "#ffffff" : "#ff4b4b";
+          ctx.beginPath();
+          ctx.arc(-76, -34, strobeOn ? 3.4 : 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawStaticLine() {
+        const j = state.jumper;
+        const anchorX = state.plane.x - 42;
+        const anchorY = state.plane.y + 4;
+        const endX = state.mode === "freefall"
+          ? j.x
+          : lerp(j.x, anchorX - 24, j.staticLineSnap);
+        const endY = state.mode === "freefall"
+          ? j.y - 8
+          : lerp(j.y - 34, anchorY + 14, j.staticLineSnap);
+
+        ctx.save();
+        ctx.strokeStyle = "#f7d44c";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(anchorX, anchorY);
+        const midX = (anchorX + endX) * 0.5 - 10;
+        const midY = (anchorY + endY) * 0.5 + 8;
+        ctx.quadraticCurveTo(midX, midY, endX, endY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawJumperAndCanopy(theme) {
+        const j = state.jumper;
+        ctx.save();
+        ctx.translate(j.x, j.y);
+
+        // --- Freefall pose (before static-line pop) ---
+        if (!j.canopyOpen) {
+          ctx.rotate(0.25 + Math.sin(state.time * 10) * 0.14);
+          drawTrooperBody(0, 0, false, false, false, 0, theme.isNight);
+          ctx.restore();
+          return;
+        }
+
+        // --- Landed state (canopy collapses softly downwind) ---
+        if (j.landed) {
+          // Collapsed canopy resting on the grass downwind
+          const cp = j.collapseProgress;
+          const cx = j.canopyDir * (18 + cp * 26);
+          const cy = lerp(-46, -5, cp);
+          ctx.save();
+          ctx.strokeStyle = "rgba(40,52,38,0.55)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -10);
+          ctx.lineTo(cx - 10, cy);
+          ctx.moveTo(0, -10);
+          ctx.lineTo(cx + 10, cy);
+          ctx.stroke();
+
+          ctx.fillStyle = "#526b3d";
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 24 + cp * 8, Math.max(6, 22 * (1 - cp * 0.72)), j.canopyDir * cp * 0.4, Math.PI, 0);
+          ctx.fill();
+          ctx.restore();
+
+          if (j.landingGrade === "plf") {
+            // Animated 5-point PLF roll
+            ctx.save();
+            ctx.translate(j.plfRoll * 18 * j.canopyDir, -8);
+            ctx.rotate(j.plfRoll * Math.PI * 1.45 * j.canopyDir);
+            drawTrooperBody(0, 8, false, false, false, 0, theme.isNight);
+            ctx.restore();
+          } else if (j.landingGrade === "hard") {
+            // Comic faceplant sprawl
+            ctx.save();
+            ctx.translate(0, -5);
+            ctx.rotate(Math.PI * 0.46 * j.canopyDir);
+            drawTrooperBody(0, 10, false, false, false, 0, theme.isNight);
+            ctx.restore();
+          } else if (j.landingGrade === "trees") {
+            // Dangling slightly in the pine boughs
+            drawTrooperBody(0, -16, false, false, false, 0, theme.isNight);
+          } else {
+            // Heroic stand-up landing!
+            drawTrooperBody(0, 0, true, false, true, 0, theme.isNight);
+          }
+
+          ctx.restore();
+          return;
+        }
+
+        // --- Under Canopy flight ---
+        ctx.rotate(j.swingAngle);
+
+        const s = j.canopyScale;
+        const flareStretch = j.flaring ? 1.15 : (j.diving ? 0.88 : 1.0);
+        const flareSquash = j.flaring ? 0.86 : (j.diving ? 1.12 : 1.0);
+        const canopyW = 36 * s * flareStretch;
+        const canopyH = 26 * s * flareSquash;
+        const canopyBaseY = -46 * s - 12;
+
+        // Suspension shroud lines
+        ctx.strokeStyle = theme.isNight ? "rgba(215, 232, 250, 0.72)" : "rgba(38, 49, 36, 0.72)";
+        ctx.lineWidth = 1.4;
+        const attachPts = [-0.92, -0.5, 0, 0.5, 0.92];
+        for (const a of attachPts) {
+          ctx.beginPath();
+          ctx.moveTo(a * canopyW, canopyBaseY + 2);
+          ctx.lineTo(a * 4, -18);
+          ctx.stroke();
+        }
+
+        // Round T-10 / T-11 Olive-Drab Canopy Dome
+        ctx.save();
+        ctx.translate(0, canopyBaseY);
+
+        // Dark interior underside ellipse for 3D depth
+        ctx.fillStyle = "#2f4022";
+        ctx.beginPath();
+        ctx.ellipse(0, 2, canopyW, 5.5 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Main dome
+        ctx.fillStyle = theme.isNight ? "#4a633b" : "#567040";
+        ctx.beginPath();
+        ctx.moveTo(-canopyW, 2);
+        ctx.bezierCurveTo(-canopyW, -canopyH * 1.38, canopyW, -canopyH * 1.38, canopyW, 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Warm highlight gore & subtle panel seam ribs
+        ctx.fillStyle = theme.isNight ? "rgba(180,210,165,0.18)" : "rgba(255,250,210,0.22)";
+        ctx.beginPath();
+        ctx.moveTo(-canopyW * 0.42, 1);
+        ctx.bezierCurveTo(-canopyW * 0.32, -canopyH * 1.18, canopyW * 0.16, -canopyH * 1.2, canopyW * 0.2, 1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "#364a27";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-canopyW, 2);
+        ctx.bezierCurveTo(-canopyW, -canopyH * 1.38, canopyW, -canopyH * 1.38, canopyW, 2);
+        ctx.stroke();
+
+        // Panel ribs
+        ctx.strokeStyle = "rgba(38, 52, 26, 0.45)";
+        ctx.lineWidth = 1.2;
+        for (const r of [-0.45, 0, 0.45]) {
+          ctx.beginPath();
+          ctx.moveTo(r * canopyW, 2);
+          ctx.quadraticCurveTo(r * canopyW * 0.65, -canopyH * 0.72, 0, -canopyH * 1.02);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Subtle green flare glow arc when actively flaring
+        if (j.flaring) {
+          ctx.strokeStyle = "rgba(89, 240, 154, 0.75)";
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(0, canopyBaseY - 4, canopyW + 6, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+        }
+
+        // Paratrooper figure suspended below
+        drawTrooperBody(0, 0, j.flaring, j.diving, false, j.steerDir, theme.isNight);
+
+        // Night Jump personal chem-light beacon on harness
+        if (theme.isNight) {
+          ctx.save();
+          ctx.fillStyle = "#5effa6";
+          ctx.shadowColor = "#5effa6";
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(0, -14, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function drawTrooperBody(x, y, armsDown, diving, celebrate, steerDir, isNight) {
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Boots & legs ("feet and knees together!")
+        ctx.fillStyle = "#2b3725";
+        ctx.beginPath();
+        ctx.roundRect(-5, -10, 4.5, 10, 2);
+        ctx.roundRect(0.5, -10, 4.5, 10, 2);
+        ctx.fill();
+
+        // Jump boots
+        ctx.fillStyle = "#182026";
+        ctx.fillRect(-5.5, -3, 5, 3.5);
+        ctx.fillRect(0.5, -3, 5, 3.5);
+
+        // Torso (olive uniform)
+        ctx.fillStyle = isNight ? "#485e3a" : "#566e43";
+        ctx.beginPath();
+        ctx.roundRect(-6.5, -21, 13, 12, 4);
+        ctx.fill();
+
+        // Reserve chute pack on chest
+        ctx.fillStyle = "#c9b584";
+        ctx.beginPath();
+        ctx.roundRect(-4.2, -16, 8.4, 5.5, 2);
+        ctx.fill();
+
+        // Arms (raised to risers, pulled down when flaring, or celebrating on stand-up)
+        ctx.strokeStyle = isNight ? "#587047" : "#4b613a";
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        if (celebrate) {
+          ctx.moveTo(-6, -18); ctx.lineTo(-12, -26);
+          ctx.moveTo(6, -18); ctx.lineTo(12, -26);
+        } else if (armsDown) {
+          ctx.moveTo(-6, -18); ctx.lineTo(-10, -11);
+          ctx.moveTo(6, -18); ctx.lineTo(10, -11);
+        } else {
+          ctx.moveTo(-6, -18); ctx.lineTo(-7 + steerDir * 2, diving ? -27 : -25);
+          ctx.moveTo(6, -18); ctx.lineTo(7 + steerDir * 2, diving ? -27 : -25);
+        }
+        ctx.stroke();
+
+        // Head & Airborne Helmet
+        ctx.fillStyle = "#f2c6a0";
+        ctx.beginPath();
+        ctx.arc(0, -24.5, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#3f5430";
+        ctx.beginPath();
+        ctx.arc(0, -25.8, 5.4, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Goggles strap
+        ctx.fillStyle = "#1c2a38";
+        ctx.fillRect(-4.5, -26.2, 9, 2.2);
+
+        ctx.restore();
+      }
+
+      function drawClouds(theme) {
+        for (const c of state.clouds) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+
+          // Soft flat layered cloud bank
+          const alpha = state.inCloud ? 0.88 : 0.82;
+          ctx.globalAlpha = alpha;
+
+          // Underside shadow
+          ctx.fillStyle = theme.cloudShade;
+          ctx.beginPath();
+          ctx.roundRect(-c.rx * 0.88, -2, c.rx * 1.76, c.ry * 0.86, c.ry * 0.45);
+          ctx.fill();
+
+          // Fluffy rounded puffs
+          ctx.fillStyle = theme.cloudFill;
+          const puffs = [
+            [-c.rx * 0.54, 4, c.ry * 0.72],
+            [-c.rx * 0.16, -c.ry * 0.34, c.ry * 0.94],
+            [c.rx * 0.25, -c.ry * 0.22, c.ry * 0.84],
+            [c.rx * 0.56, 5, c.ry * 0.66],
+            [0, 6, c.ry * 0.74]
+          ];
+          for (const [px, py, pr] of puffs) {
+            ctx.beginPath();
+            ctx.arc(px, py, pr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Subtle turbulence warning glyph inside cloud when jumper is inside
+          if (state.inCloud && state.jumper) {
+            const dx = (state.jumper.x - c.x) / c.rx;
+            const dy = (state.jumper.y - 22 - c.y) / c.ry;
+            if (dx * dx + dy * dy <= 1.05) {
+              ctx.globalAlpha = 0.95;
+              ctx.font = "900 11px ui-rounded, system-ui, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillStyle = theme.isNight ? "#ffe066" : "#c76c00";
+              ctx.fillText("TURBULENCE!", 0, -c.ry - 8);
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawSupplies(theme) {
+        for (const sup of state.supplies) {
+          if (sup.collected) {
+            // Empty mini chute drifting away briefly
+            if (sup.chuteDriftY > -90) {
+              ctx.save();
+              ctx.globalAlpha = clamp(1 + sup.chuteDriftY / 90, 0, 1);
+              ctx.translate(sup.x, sup.y + sup.chuteDriftY - 22);
+              ctx.fillStyle = "#fff6d6";
+              ctx.beginPath();
+              ctx.arc(0, 0, 13, Math.PI, 0);
+              ctx.fill();
+              ctx.restore();
+            }
+            continue;
+          }
+
+          ctx.save();
+          ctx.translate(sup.x, sup.y);
+
+          if (!sup.landed) {
+            const tilt = Math.sin(sup.sway) * 0.14;
+            ctx.rotate(tilt);
+
+            // Mini parachute lines
+            ctx.strokeStyle = theme.isNight ? "rgba(220,240,255,0.7)" : "rgba(45,60,70,0.65)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(-14, -22); ctx.lineTo(-4, -5);
+            ctx.moveTo(0, -23);   ctx.lineTo(0, -5);
+            ctx.moveTo(14, -22);  ctx.lineTo(4, -5);
+            ctx.stroke();
+
+            // Cute white & gold round mini-canopy
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, -22, 15, Math.PI, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = "#f2b705";
+            ctx.beginPath();
+            ctx.arc(0, -22, 15, Math.PI * 1.32, Math.PI * 1.68);
+            ctx.lineTo(0, -22);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Night glow on supply bundle so it's easy to spot on Jump 4
+          if (theme.isNight && !sup.landed) {
+            const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+            g.addColorStop(0, "rgba(255, 224, 102, 0.55)");
+            g.addColorStop(1, "rgba(255, 224, 102, 0)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(0, 0, 26, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Crate box with cross straps
+          ctx.fillStyle = "#c98f3a";
+          ctx.strokeStyle = "#5c3e12";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(-9, -7, 18, 14, 3);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#f7d44c";
+          ctx.fillRect(-9, -1.5, 18, 3);
+          ctx.fillRect(-1.5, -7, 3, 14);
+
+          ctx.restore();
+        }
+      }
+
+      function drawWindLayerLadder(theme) {
+        const layers = state.jump.layers;
+        const x = WORLD_W - 62;
+        ctx.save();
+
+        for (let i = 0; i < layers.length; i++) {
+          const L = layers[i];
+          const midY = (L.topY + L.botY) * 0.5;
+          const active = state.jumper && state.jumper.y >= L.topY && state.jumper.y <= L.botY;
+
+          // Subtle horizontal boundary dash
+          if (i > 0) {
+            ctx.strokeStyle = theme.isNight ? "rgba(180,215,255,0.22)" : "rgba(255,255,255,0.45)";
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([4, 5]);
+            ctx.beginPath();
+            ctx.moveTo(x - 24, L.topY);
+            ctx.lineTo(x + 48, L.topY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          // Layer wind pill
+          ctx.fillStyle = active
+            ? (theme.isNight ? "rgba(255, 214, 70, 0.28)" : "rgba(255, 255, 255, 0.88)")
+            : (theme.isNight ? "rgba(18, 30, 52, 0.56)" : "rgba(255, 255, 255, 0.48)");
+          ctx.beginPath();
+          ctx.roundRect(x - 22, midY - 12, 68, 24, 10);
+          ctx.fill();
+
+          if (active) {
+            ctx.strokeStyle = "#f2b705";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+
+          const kt = windToKnots(L.wind);
+          const dir = L.wind >= 0 ? "→" : "←";
+          ctx.font = "900 11px ui-rounded, system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = theme.isNight ? "#eef6ff" : "#1c2d3d";
+          ctx.fillText(`${kt}kt ${dir}`, x + 12, midY + 0.5);
+        }
+
+        // Tiny jumper altitude marker on the ladder
+        if (state.jumper) {
+          ctx.fillStyle = "#f2b705";
+          ctx.beginPath();
+          ctx.moveTo(x - 26, state.jumper.y);
+          ctx.lineTo(x - 34, state.jumper.y - 5);
+          ctx.lineTo(x - 34, state.jumper.y + 5);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawParticlesAndPopups() {
+        for (const pt of state.particles) {
+          ctx.save();
+          ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const pop of state.popups) {
+          const alpha = clamp(pop.life / (pop.maxLife * 0.45), 0, 1);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.font = `900 ${Math.round(15 * pop.scale)}px ui-rounded, system-ui, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "rgba(18, 28, 40, 0.78)";
+          ctx.strokeText(pop.text, pop.x, pop.y);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.restore();
+        }
+      }
+
+      function drawConfetti() {
+        for (const c of state.confetti) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h);
+          ctx.restore();
+        }
+      }
+
+      function drawTitleBackdrop(theme) {
+        // Gentle scenic background behind the title card
+        const demoJump = JUMPS[0];
+        const savedJump = state.jump;
+        const savedTrees = state.trees;
+        state.jump = demoJump;
+        if (!state.trees.length) state.trees = buildTreesForJump(demoJump);
+
+        drawGroundAndDZ(theme, -300, WORLD_W + 300, WORLD_H + 100);
+        drawC130(state.demo.planeX, PLANE_Y + 12, state.time * 32, true, false);
+
+        // Decorative drifting paratrooper
+        ctx.save();
+        ctx.translate(state.demo.jumperX, state.demo.jumperY);
+        ctx.rotate(Math.sin(state.demo.sway) * 0.14);
+        ctx.strokeStyle = "rgba(38,49,36,0.7)";
+        ctx.lineWidth = 1.4;
+        for (const a of [-26, -12, 0, 12, 26]) {
+          ctx.beginPath();
+          ctx.moveTo(a, -52);
+          ctx.lineTo(a * 0.12, -18);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#567040";
+        ctx.beginPath();
+        ctx.moveTo(-30, -52);
+        ctx.bezierCurveTo(-30, -86, 30, -86, 30, -52);
+        ctx.closePath();
+        ctx.fill();
+        drawTrooperBody(0, 0, false, false, false, 0, false);
+        ctx.restore();
+
+        state.jump = savedJump;
+        state.trees = savedTrees;
+      }
+
+      /* =====================================================================
+         11. KEYBOARD & BUTTON EVENT LISTENERS
+         ===================================================================== */
+      function togglePause() {
+        if (state.mode !== "flyover" && state.mode !== "freefall" && state.mode !== "canopy") return;
+        state.paused = !state.paused;
+        pauseOverlay.classList.toggle("hidden", !state.paused);
+      }
+
+      function toggleMuteUI() {
+        sound.ensureContext();
+        const muted = sound.toggleMute();
+        btnMute.textContent = muted ? "🔇" : "🔊";
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "KeyM") {
+          toggleMuteUI();
+          return;
+        }
+        if (e.code === "KeyP" || e.code === "Escape") {
+          togglePause();
+          return;
+        }
+
+        if (state.mode === "title") {
+          if (e.code === "Space" || e.code === "Enter") {
+            e.preventDefault();
+            startMission();
+          }
+          return;
+        }
+
+        if (state.mode === "summary") {
+          if (e.code === "Space" || e.code === "Enter") {
+            e.preventDefault();
+            advanceFromSummary();
+          }
+          return;
+        }
+
+        if (state.mode === "wings") {
+          if (e.code === "Space" || e.code === "Enter") {
+            e.preventDefault();
+            startMission();
+          }
+          return;
+        }
+
+        if (state.paused) return;
+
+        sound.ensureContext();
+
+        if (state.mode === "flyover" && (e.code === "Space" || e.code === "Enter" || e.code === "ArrowDown")) {
+          e.preventDefault();
+          if (!e.repeat) triggerExitAction();
+          return;
+        }
+
+        if (e.code === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); input.left = true; btnSlipLeft.classList.add("active"); }
+        if (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); input.right = true; btnSlipRight.classList.add("active"); }
+        if (e.code === "ArrowUp" || e.code === "KeyW") { e.preventDefault(); input.dive = true; btnDive.classList.add("active"); }
+        if (e.code === "ArrowDown" || e.code === "KeyS" || (e.code === "Space" && state.mode === "canopy")) {
+          e.preventDefault();
+          input.flare = true;
+          btnFlare.classList.add("active");
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") { input.left = false; btnSlipLeft.classList.remove("active"); }
+        if (e.code === "ArrowRight" || e.code === "KeyD") { input.right = false; btnSlipRight.classList.remove("active"); }
+        if (e.code === "ArrowUp" || e.code === "KeyW") { input.dive = false; btnDive.classList.remove("active"); }
+        if (e.code === "ArrowDown" || e.code === "KeyS" || e.code === "Space") { input.flare = false; btnFlare.classList.remove("active"); }
+      });
+
+      window.addEventListener("blur", () => {
+        input.left = input.right = input.dive = input.flare = false;
+      });
+
+      function advanceFromSummary() {
+        sound.ensureContext();
+        if (state.jumpIdx + 1 < JUMPS.length) {
+          startJump(state.jumpIdx + 1);
+        } else {
+          openWingsScreen();
+        }
+      }
+
+      document.getElementById("btnStart").addEventListener("click", startMission);
+      document.getElementById("btnNextJump").addEventListener("click", advanceFromSummary);
+      document.getElementById("btnPlayAgain").addEventListener("click", startMission);
+      document.getElementById("btnResume").addEventListener("click", togglePause);
+      document.getElementById("btnRestartMission").addEventListener("click", startMission);
+      btnMute.addEventListener("click", toggleMuteUI);
+      btnPause.addEventListener("click", togglePause);
+
+      window.addEventListener("resize", resizeCanvas);
+
+      /* =====================================================================
+         12. MAIN REQUESTANIMATIONFRAME LOOP
+         ===================================================================== */
+      resizeCanvas();
+      let lastTs = performance.now();
+
+      function frame(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+        update(dt);
+        render();
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
 </body>
 </html>
