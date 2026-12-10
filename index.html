@@ -1,815 +1,532 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Paratrooper: Stick the Landing — Open Arcade</title>
-<meta name="description" content="A 2D paratrooper game. Exit the aircraft, ride the wind, stick the landing on the drop zone. Zero tracking, zero ads, works offline.">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Paratrooper: Stick the Landing</title>
 <style>
-  :root{
-    --ink:#1d2a1e;
-    --paper:#f7f3e8;
-    --olive:#5a6636;
-    --olive-dark:#3f4a24;
-    --sky:#79b5e0;
-    --accent:#e8641e;
-    --gold:#f2b705;
-  }
-  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%}
-  body{
-    background:#22303f;
-    font-family:"Arial Rounded MT Bold","Helvetica Rounded",ui-rounded,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
-    color:var(--ink);
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    min-height:100vh;padding:10px;gap:8px;overflow:hidden;
-    user-select:none;-webkit-user-select:none;touch-action:none;
-  }
-  #wrap{width:min(98vw,1060px)}
-  #frame{
-    background:var(--paper);
-    border-radius:18px;
-    padding:10px 10px 6px;
-    box-shadow:0 18px 50px rgba(0,0,0,.45), inset 0 0 0 3px #d8d0ba;
-  }
-  header{display:flex;align-items:baseline;justify-content:space-between;padding:2px 6px 8px;gap:8px;flex-wrap:wrap}
-  header h1{font-size:clamp(17px,3.2vw,26px);letter-spacing:.5px;color:var(--olive-dark)}
-  header h1 .alt{color:var(--accent)}
-  header .motto{font-size:clamp(10px,1.8vw,13px);color:#7a7462;letter-spacing:1.5px;text-transform:uppercase}
-  #stage{position:relative;border-radius:12px;overflow:hidden;background:var(--sky);box-shadow:inset 0 0 0 3px rgba(29,42,30,.25)}
-  canvas{display:block;width:100%;height:auto}
-  #touch{
-    display:none;justify-content:space-between;gap:8px;padding-top:8px;
-  }
-  #touch .cluster{display:flex;gap:8px}
-  .tbtn{
-    font:inherit;font-weight:bold;font-size:15px;color:var(--paper);
-    background:var(--olive);border:none;border-radius:12px;padding:14px 18px;
-    box-shadow:0 4px 0 var(--olive-dark);cursor:pointer;touch-action:none;
-  }
-  .tbtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--olive-dark)}
-  .tbtn.go{background:var(--accent);box-shadow:0 4px 0 #a03f0d}
-  .tbtn.go:active{box-shadow:0 1px 0 #a03f0d}
-  @media (pointer:coarse){ #touch{display:flex} }
-  footer{
-    width:min(98vw,1060px);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;
-    color:#b9c6d4;font-size:12px;padding:0 4px;
-  }
-  footer .keys{opacity:.85}
-  kbd{background:#33465c;border-radius:4px;padding:1px 6px;font-family:inherit;color:#eaf2f9;border-bottom:2px solid #182635}
+  html,body{margin:0;height:100%;background:#0b1d33;overflow:hidden;touch-action:none;
+    user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100vw;height:100vh}
 </style>
 </head>
 <body>
-<div id="wrap">
-  <div id="frame">
-    <header>
-      <h1>PARATROOPER <span class="alt">· STICK THE LANDING</span></h1>
-      <div class="motto">Airborne All The Way</div>
-    </header>
-    <div id="stage">
-      <canvas id="game" width="960" height="540"></canvas>
-    </div>
-    <div id="touch">
-      <div class="cluster">
-        <button class="tbtn" id="btnLeft" aria-label="Steer left">&#9664; SLIP</button>
-        <button class="tbtn" id="btnRight" aria-label="Steer right">SLIP &#9654;</button>
-      </div>
-      <div class="cluster">
-        <button class="tbtn" id="btnFlare" aria-label="Flare">FLARE</button>
-        <button class="tbtn go" id="btnGo" aria-label="Jump or confirm">GO!</button>
-      </div>
-    </div>
-  </div>
-</div>
-<footer>
-  <div>An Open Arcade game &middot; Zero tracking &middot; Zero ads &middot; Works offline</div>
-  <div class="keys"><kbd>&#8592;</kbd><kbd>&#8594;</kbd> steer &middot; <kbd>&#8595;</kbd> flare &middot; <kbd>&#8593;</kbd> slip &middot; <kbd>Space</kbd> jump &middot; <kbd>M</kbd> sound</div>
-  <div>Blue skies and soft landings.</div>
-</footer>
-
+<canvas id="c"></canvas>
 <script>
-"use strict";
-/* ============================================================
+'use strict';
+/* =====================================================================
    PARATROOPER: STICK THE LANDING
-   A 2D airborne game in the Open Arcade spirit.
-   - Single file. No network calls. No tracking. No storage.
-   - Exit a C-130 on a static line, steer your round canopy
-     through wind layers and cloud turbulence, stay on the
-     glide corridor, grab supply bundles, and stick the
-     landing on the DZ. Five jumps to earn your wings.
-   ============================================================ */
+   A tiny teaching-style canvas game. Everything is drawn in code,
+   sound is synthesized with WebAudio, nothing is stored or sent anywhere.
+   Layout: 1) constants + level data  2) state  3) audio  4) input
+           5) game logic (update)     6) drawing  7) screens + main loop
+   ===================================================================== */
 
-const W = 960, H = 540;
-const GROUND_Y = 486;              // top of the ground
-const EXIT_ALT_FT = 1250;          // static-line exit altitude (ft AGL)
+// ---------- 1) constants + level data ----------
+const W = 960, H = 600;          // logical game size (scaled to fit the window)
+const GY = 500;                  // ground line (y)
+const EXIT_Y = 70;               // altitude (y) of the aircraft: ~1,250 ft AGL
+const FT_PER_PX = 1250 / (GY - EXIT_Y);
+const PS = 85;                   // aircraft speed, px/s
+const CALLS = [                  // jumpmaster commands: [time (s), text]
+  [0.8, 'STAND UP!'], [2.2, 'HOOK UP!'],
+  [3.6, 'SOUND OFF FOR EQUIPMENT CHECK!'], [5.0, 'STAND IN THE DOOR!']];
+const GREEN = 5.8;               // time the green light comes on
+const STEER = 110;               // steering authority (px/s). Max wind+gust+turbulence
+                                 // is ~70 px/s on jump 5, so a good player always wins.
+const BASE_VY = 36, DIVE_VY = 52, FLARE_VY = 12;   // descent speeds (px/s)
+const FONT = '"Trebuchet MS","Segoe UI",system-ui,-apple-system,Arial,sans-serif';
 
-const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
-
-/* ---------- responsive canvas with devicePixelRatio ---------- */
-function fitCanvas(){
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-window.addEventListener('resize', fitCanvas);
-fitCanvas();
-
-/* ---------- tiny WebAudio synth (no audio files) ---------- */
-let audioCtx = null, muted = false;
-function beep(freq, dur, type, vol, slideTo){
-  if (muted) return;
-  try{
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const t = audioCtx.currentTime;
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = type || 'square';
-    o.frequency.setValueAtTime(freq, t);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(vol || 0.05, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start(t); o.stop(t + dur);
-  }catch(e){ /* audio is a bonus, never a blocker */ }
-}
-const sfx = {
-  pickup(){ beep(880, .12, 'square', .05, 1320); },
-  open(){ beep(300, .25, 'sawtooth', .04, 90); },
-  thud(){ beep(95, .22, 'sine', .12, 45); },
-  cheer(){ [523,659,784].forEach((f,i)=> setTimeout(()=>beep(f,.16,'triangle',.07), i*110)); },
-  go(){ beep(660, .1, 'square', .05, 990); }
-};
-
-/* ---------- input ---------- */
-const keys = {};
-window.addEventListener('keydown', e=>{
-  if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
-  keys[e.key.toLowerCase()] = true;
-  if (e.key.toLowerCase() === 'm'){ muted = !muted; }
-  if (e.key === ' ' || e.key === 'Enter') primaryAction();
-});
-window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; });
-canvas.addEventListener('pointerdown', ()=> primaryAction());
-
-function bindHold(id, keyName){
-  const el = document.getElementById(id);
-  const on = e=>{ e.preventDefault(); keys[keyName] = true; };
-  const off = e=>{ e.preventDefault(); keys[keyName] = false; };
-  el.addEventListener('pointerdown', on);
-  el.addEventListener('pointerup', off);
-  el.addEventListener('pointerleave', off);
-  el.addEventListener('pointercancel', off);
-}
-bindHold('btnLeft','arrowleft');
-bindHold('btnRight','arrowright');
-bindHold('btnFlare','arrowdown');
-document.getElementById('btnGo').addEventListener('pointerdown', e=>{ e.preventDefault(); primaryAction(); });
-
-const input = {
-  left(){ return keys['arrowleft'] || keys['a']; },
-  right(){ return keys['arrowright'] || keys['d']; },
-  flare(){ return keys['arrowdown'] || keys['s']; },
-  dive(){ return keys['arrowup'] || keys['w']; }
-};
-
-/* ---------- levels: the road to jump wings ---------- */
+// Each jump: more wind, smaller DZ (half-width px), more clouds.
+// layers = wind multipliers for [high, middle, low] altitude layers.
 const LEVELS = [
-  { name:'JUMP 1 · GROUND WEEK',  wind:10, gust:6,  dzHalf:80, clouds:3, sky:['#7ec0ee','#cfeafb'], sun:1 },
-  { name:'JUMP 2 · TOWER WEEK',   wind:16, gust:10, dzHalf:70, clouds:4, sky:['#74b6e8','#d7eefc'], sun:1 },
-  { name:'JUMP 3 · JUMP WEEK',    wind:22, gust:15, dzHalf:60, clouds:5, sky:['#6fb0e6','#e2f2fd'], sun:1 },
-  { name:'JUMP 4 · NIGHT JUMP',   wind:27, gust:18, dzHalf:52, clouds:6, sky:['#1d2f52','#4a5f8a'], sun:0 },
-  { name:'JUMP 5 · SUNRISE JUMP', wind:32, gust:22, dzHalf:46, clouds:6, sky:['#5a7fb8','#f6c177'], sun:2 }
+  { name: 'Ground Week',  wind: 12, layers: [.6, .3, -.2],  dz: 110, clouds: 1, sky: ['#3f9bf0', '#c4ebff'] },
+  { name: 'Tower Week',   wind: 18, layers: [-.5, .8, .4],  dz: 95,  clouds: 2, sky: ['#3b92ea', '#b9e4ff'] },
+  { name: 'Jump Week',    wind: 26, layers: [.9, -.6, .5],  dz: 82,  clouds: 3, sky: ['#3489e0', '#aedcf7'] },
+  { name: 'Night Jump',   wind: 32, layers: [-.8, .7, -.9], dz: 72,  clouds: 4, sky: ['#040a22', '#1c2b5c'], night: 1 },
+  { name: 'Sunrise Jump', wind: 38, layers: [1, -.9, .8],   dz: 64,  clouds: 5, sky: ['#5a4aa5', '#ffb36a'], dawn: 1 }
 ];
-const JUMPMASTER = ['STAND UP!', 'HOOK UP!', 'SOUND OFF FOR EQUIPMENT CHECK!', 'STAND IN THE DOOR!'];
 
-/* ---------- game state ---------- */
-let state = 'title';       // title | plane | fall | canopy | landed | wings
-let level = 0;
-let totalScore = 0;
-let jumpScore = null;
-let time = 0;
+// ---------- 2) state ----------
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let scale = 1, offX = 0, offY = 0;
+let state = 'title';             // title | plane | free | canopy | landed | wings
+let jump = 0, score = 0, lv = LEVELS[0], T = 0;
+let pt = 0, planeX = -170;       // time in aircraft, aircraft x
+let dz = 620, ex = 0, y0 = EXIT_Y + 24;   // DZ centre, exit x, corridor start y
+let J = { x: 0, y: 0, vx: 0, vy: 0 };
+let ft = 0, flare = 1.4, inCloud = false, corrT = 0, shake = 0, hint = 0;
+let clouds = [], bundles = [], pops = [], gust = [0, 0], land = null, lt = 0, jb = {};
+const stars = [];
+for (let i = 0; i < 70; i++) stars.push([Math.random() * W, Math.random() * GY * .8, Math.random() * 1.5 + .5]);
 
-const plane = { x:-220, y:64, speed:150 };
-let jumper = null;
-let clouds = [], bundles = [], particles = [];
-let dz = { x:640 };
-let exitInfo = null;       // {x, y} where the jumper left the aircraft
-let corridorTime = 0, canopyTime = 0;
-let jmIndex = 0, jmTimer = 0;
-let shake = 0, flashMsg = '', flashTimer = 0;
-let landingAnim = 0;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
 
-function rand(a,b){ return a + Math.random()*(b-a); }
-function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
-function lerp(a,b,f){ return a + (b-a)*f; }
-
-function windAt(y, t){
-  const L = LEVELS[level];
-  const band = Math.sin(y*0.011 + level*2.0) * 0.55;          // wind differs by altitude layer
-  const gust = Math.sin(t*0.7 + y*0.004) * L.gust
-             + Math.sin(t*2.3) * L.gust * 0.25;
-  return L.wind * (0.55 + band) + gust;
+function resize() {
+  const d = window.devicePixelRatio || 1;
+  cv.width = Math.floor(innerWidth * d); cv.height = Math.floor(innerHeight * d);
+  scale = Math.min(cv.width / W, cv.height / H);
+  offX = (cv.width - W * scale) / 2; offY = (cv.height - H * scale) / 2;
 }
-function windKnots(y){ return Math.round(windAt(y, time) * 0.55); }
-function altitudeFt(y){ return Math.max(0, Math.round((GROUND_Y - y) / (GROUND_Y - 84) * EXIT_ALT_FT)); }
+addEventListener('resize', resize); resize();
 
-function setupJump(){
-  const L = LEVELS[level];
-  dz.x = rand(430, 800);
+// ---------- 3) audio (tiny synth, M to mute) ----------
+let ac = null, muted = false;
+function snd(f, d, type, v, f2) {
+  if (muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(v || .07, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d);
+  } catch (e) { /* audio unavailable: play silently */ }
+}
+
+// ---------- 4) input: keyboard + touch ----------
+const keys = {}, ptrs = new Map();
+let touchUI = false;
+const BT = { left: [14, 516, 104, 76], right: [128, 516, 104, 76], up: [728, 516, 104, 76], down: [842, 516, 104, 76] };
+function inBtn(p, n) { const b = BT[n]; return p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3]; }
+function held(n) {
+  const k = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'] }[n];
+  if (keys[k[0]] || keys[k[1]]) return 1;
+  if (touchUI) for (const p of ptrs.values()) if (inBtn(p, n)) return 1;
+  return 0;
+}
+function lp(e) { const d = window.devicePixelRatio || 1; return { x: (e.clientX * d - offX) / scale, y: (e.clientY * d - offY) / scale }; }
+addEventListener('keydown', e => {
+  if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  if (e.code === 'KeyM') { muted = !muted; return; }
+  if (!keys[e.code] && (e.code === 'Space' || e.code === 'Enter')) action();
+  keys[e.code] = true;
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const p = lp(e); ptrs.set(e.pointerId, p);
+  if (e.pointerType === 'touch') touchUI = true;
+  if (!(touchUI && ['left', 'right', 'up', 'down'].some(n => inBtn(p, n)))) action();
+});
+cv.addEventListener('pointermove', e => { if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, lp(e)); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => cv.addEventListener(t, e => ptrs.delete(e.pointerId)));
+
+// Space / tap does a different thing in each state.
+function action() {
+  if (state === 'title' || state === 'wings') { score = 0; jump = 0; startJump(); snd(520, .15, 'triangle'); }
+  else if (state === 'plane') { if (pt < CALLS[3][0]) { hint = 1.5; } else doExit(false); }
+  else if (state === 'landed' && lt > 1.1) {
+    jump++;
+    if (jump >= 5) { state = 'wings'; lt = 0; snd(660, .6, 'triangle', .08, 990); } else startJump();
+  }
+}
+
+// ---------- 5) game logic ----------
+function setupScene() {
+  lv = LEVELS[Math.min(jump, 4)];
+  dz = 540 + Math.random() * 160;
   clouds = [];
-  for (let i=0;i<L.clouds;i++){
-    clouds.push({
-      x: rand(60, W-160), y: rand(150, 360),
-      w: rand(120, 210), h: rand(38, 58),
-      seed: rand(0, 100)
-    });
-  }
+  for (let i = 0; i < lv.clouds; i++)
+    clouds.push({ x: 120 + (i + Math.random() * .7) * (720 / lv.clouds), y: 190 + Math.random() * 230, w: 75 + Math.random() * 40, h: 28 + Math.random() * 14 });
+  gust = [Math.random() * 6, Math.random() * 6];
+  bundles = []; pops = []; corrT = 0; land = null;
+}
+function startJump() {
+  setupScene();
+  state = 'plane'; pt = 0; planeX = -170; flare = 1.4; inCloud = false; hint = 0; lt = 0;
+  jb = { exit: 0, bund: 0, ring: 0, grade: 0, corr: 0 };
+}
+// Wind at a given y: smooth blend of the three layers, plus a slow gust.
+function gustAt() { return Math.sin(T * .7 + gust[0]) * Math.sin(T * 1.7 + gust[1]) * lv.wind * .35; }
+function windAt(y) {
+  const f = clamp((GY - y) / (GY - EXIT_Y), 0, 1), p = (1 - f) * 2, i = Math.min(1, Math.floor(p));
+  return lerp(lv.layers[i], lv.layers[i + 1], p - i) * lv.wind + gustAt();
+}
+// Glide corridor centre + half-width at height y (a funnel from exit point to DZ).
+function corr(y) {
+  const u = clamp((y - y0) / (GY - y0), 0, 1);
+  return { c: lerp(ex, dz, u), hw: lerp(34, lv.dz, u) };
+}
+function pop(txt, x, y, col) { pops.push({ txt, x: x === undefined ? J.x : x, y: y === undefined ? J.y - 40 : y, life: 1.8, col: col || '#fff' }); }
+
+function doExit(forced) {
+  ex = clamp(planeX, 40, 920);
+  J = { x: ex, y: EXIT_Y + 14, vx: PS * .5, vy: 0 };
+  y0 = EXIT_Y + 24; ft = 0; state = 'free';
+  if (forced) pop('LATE EXIT — PUSHED OUT!', ex, 110, '#ffd23f');
+  else if (pt >= GREEN) { jb.exit = 100; score += 100; pop('GREEN LIGHT EXIT +100', ex, 110, '#7dff8a'); }
+  else { jb.exit = -50; score -= 50; pop('RED LIGHT! −50', ex, 110, '#ff7a7a'); }
+  snd(300, .4, 'sawtooth', .05, 90);
+}
+function openCanopy() {
+  state = 'canopy'; ft = 0; shake = 6;
+  pop('STATIC LINE — CANOPY!', J.x, J.y - 60, '#ffe27a'); snd(120, .25, 'square', .09, 60);
+  // supply bundles on mini-parachutes, scattered near the corridor
   bundles = [];
-  for (let i=0;i<3;i++){
-    bundles.push({ x: rand(120, W-120), y: rand(120, 300), vy: rand(22, 32), sway: rand(0, 6.28), got:false });
+  for (let i = 0; i < 4; i++) {
+    const y = lerp(J.y + 60, GY - 120, i / 3), c = corr(y);
+    bundles.push({ x: clamp(c.c + (Math.random() - .5) * 2 * Math.max(40, c.hw * .8), 30, 930), y, got: false });
   }
-  plane.x = -240;
-  jumper = null; exitInfo = null;
-  corridorTime = 0; canopyTime = 0;
-  jmIndex = 0; jmTimer = 0;
-  jumpScore = null; landingAnim = 0;
-  state = 'plane';
+}
+function landNow() {
+  const dist = Math.abs(J.x - dz), r = lv.dz, vy = J.vy;
+  let ring = 'OFF THE DZ', rp = 0;
+  if (dist <= r * .3) { ring = 'BULLSEYE!'; rp = 500; }
+  else if (dist <= r * .6) { ring = 'INNER RING'; rp = 300; }
+  else if (dist <= r) { ring = 'ON THE DZ'; rp = 150; }
+  else if (dist > r + 40) ring = 'OFF THE DZ — IN THE TREES!';
+  let grade, gp, gk;
+  if (vy <= 22) { grade = 'STAND-UP LANDING!'; gp = 300; gk = 'stand'; }
+  else if (vy <= 42) { grade = 'GOOD PLF!'; gp = 150; gk = 'plf'; }
+  else { grade = 'FEET… KNEES… FACE!'; gp = 0; gk = 'face'; }
+  jb.ring = rp; jb.grade = gp; jb.corr = Math.round(corrT * 12);
+  score += rp + gp + jb.corr;
+  land = { ring, grade, gk, x: J.x, dir: J.vx >= 0 ? 1 : -1 };
+  state = 'landed'; lt = 0; shake = gk === 'stand' ? 2 : 7;
+  snd(gk === 'stand' ? 520 : 150, .3, gk === 'stand' ? 'triangle' : 'square', .09, gk === 'stand' ? 780 : 60);
 }
 
-function primaryAction(){
-  if (state === 'title'){ level = 0; totalScore = 0; setupJump(); }
-  else if (state === 'plane'){ exitAircraft(); }
-  else if (state === 'landed'){
-    if (level >= LEVELS.length - 1){ state = 'wings'; sfx.cheer(); }
-    else { level++; setupJump(); }
-  }
-  else if (state === 'wings'){ state = 'title'; }
-}
+function update(dt) {
+  T += dt; shake = Math.max(0, shake - dt * 10); hint = Math.max(0, hint - dt);
+  pops.forEach(p => { p.life -= dt; p.y -= 18 * dt; }); pops = pops.filter(p => p.life > 0);
 
-function exitAircraft(){
-  if (jumper) return;
-  exitInfo = { x: plane.x + 96, y: plane.y + 26 };
-  jumper = {
-    x: exitInfo.x, y: exitInfo.y,
-    vx: plane.speed * 0.92, vy: 6,
-    phase: 'freefall', t: 0, swing: 0, flareAnim: 0, plf: 0
-  };
-  state = 'fall';
-  sfx.go();
-  flash(greenLight() ? 'GREEN LIGHT — GO!' : 'EXIT! (RED LIGHT — LONG RIDE DOWN)', 1.4);
-}
-function greenLight(){
-  // The jump run: exiting with the plane over the middle of the field
-  // puts the DZ within reach. Outside it, the jumpmaster frowns.
-  return plane.x > W*0.18 && plane.x < W*0.62;
-}
-
-function flash(msg, dur){ flashMsg = msg; flashTimer = dur; }
-
-/* ---------- update ---------- */
-function update(dt){
-  time += dt;
-  if (flashTimer > 0) flashTimer -= dt;
-  if (shake > 0) shake = Math.max(0, shake - dt*2.2);
-
-  // clouds drift with their altitude band's wind
-  for (const c of clouds){
-    c.x += windAt(c.y, time) * 0.35 * dt;
-    if (c.x - c.w > W) c.x = -c.w;
-    if (c.x + c.w < 0) c.x = W + c.w;
-  }
-  // supply bundles drift down on mini canopies
-  for (const b of bundles){
-    if (b.got) continue;
-    b.y += b.vy * dt;
-    b.x += (Math.sin(time*1.4 + b.sway) * 12 + windAt(b.y, time) * 0.3) * dt;
-    if (b.y > GROUND_Y - 14) b.y = GROUND_Y - 14;
-  }
-  // particles
-  particles = particles.filter(p => (p.life -= dt) > 0);
-  for (const p of particles){ p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 160*dt; }
-
-  if (state === 'plane'){
-    plane.x += plane.speed * dt;
-    if (plane.x > W + 260) plane.x = -260;
-    jmTimer += dt;
-    if (jmTimer > 1.15 && jmIndex < JUMPMASTER.length){ jmTimer = 0; jmIndex++; }
-  }
-  if (state === 'fall'){
-    plane.x += plane.speed * dt;   // the aircraft flies on after the exit
-  }
-
-  if ((state === 'fall' || state === 'canopy') && jumper){
-    const j = jumper;
-    j.t += dt;
-    if (j.phase === 'freefall'){
-      j.vy = Math.min(j.vy + 300*dt, 150);
-      j.vx *= (1 - 0.6*dt);
-      j.x += j.vx * dt; j.y += j.vy * dt;
-      if (j.t > 0.75){
-        j.phase = 'canopy'; j.vy = 52;
-        state = 'canopy';
-        sfx.open();
-        flash('STATIC LINE — CANOPY DEPLOYED!', 1.2);
-        burst(j.x, j.y - 14, 10, '#f7f3e8');
+  if (state === 'plane') {
+    const before = pt; pt += dt; planeX = -170 + PS * pt;
+    CALLS.forEach(c => { if (before < c[0] && pt >= c[0]) snd(220, .18, 'square', .05); });
+    if (before < GREEN && pt >= GREEN) snd(880, .35, 'triangle', .08);
+    if (planeX > W + 60) doExit(true);
+  } else if (state === 'free') {
+    ft += dt; planeX += PS * dt;
+    J.vy = Math.min(190, J.vy + 260 * dt);
+    J.vx += (windAt(J.y) * .5 - J.vx) * Math.min(1, dt * 1.2);
+    J.x += J.vx * dt; J.y += J.vy * dt;
+    if (ft >= .7) openCanopy();
+  } else if (state === 'canopy') {
+    ft += dt;
+    const dive = held('up'), fl = held('down') && flare > 0;
+    if (fl) flare = Math.max(0, flare - dt);
+    // cloud turbulence: shake + random sideways drift while inside a bank
+    inCloud = clouds.some(c => Math.pow((J.x - c.x) / c.w, 2) + Math.pow((J.y - c.y) / c.h, 2) < 1);
+    const tv = inCloud ? Math.sin(T * 11) * 22 + Math.sin(T * 4.1) * 14 : 0;
+    if (inCloud) shake = Math.max(shake, 3);
+    const tx = (held('right') - held('left')) * (dive ? STEER * 1.12 : STEER) + windAt(J.y) + tv;
+    J.vx += (tx - J.vx) * Math.min(1, dt * 1.8);        // floaty: velocity eases toward target
+    const ty = fl ? FLARE_VY : dive ? DIVE_VY : BASE_VY;
+    J.vy += (ty - J.vy) * Math.min(1, dt * (fl ? 3 : 2.2));
+    J.x += J.vx * dt; J.y += J.vy * dt;
+    if (J.x < 10 || J.x > 950) { J.x = clamp(J.x, 10, 950); J.vx = 0; }
+    const c = corr(J.y);
+    if (Math.abs(J.x - c.c) <= c.hw) corrT += dt;                  // time in corridor = bonus
+    bundles.forEach(b => {
+      b.y += 15 * dt;
+      if (!b.got && Math.hypot(b.x - J.x, b.y - (J.y - 10)) < 32) {
+        b.got = true; score += 150; jb.bund += 150; pop('SUPPLY +150', b.x, b.y - 20, '#ffe27a'); snd(660, .2, 'triangle', .08, 1320);
       }
-    } else {
-      /* --- under canopy --- */
-      canopyTime += dt;
-      const wind = windAt(j.y, time);
-      const steer = (input.right() ? 1 : 0) - (input.left() ? 1 : 0);
-      const diving = input.dive();
-      const flaring = input.flare() && !diving;
-
-      const controlVx = steer * (diving ? 95 : 72);
-      j.vx += (controlVx + wind - j.vx) * Math.min(1, dt * (steer !== 0 ? 2.6 : 1.1));
-      j.swing = lerp(j.swing, steer * 0.35 + clamp(j.vx - wind, -60, 60) * 0.002, dt*5);
-
-      let targetVy = diving ? 98 : 55;
-      j.flareAnim = lerp(j.flareAnim, flaring ? 1 : 0, dt*6);
-      if (flaring) targetVy = lerp(targetVy, 34, clamp((GROUND_Y - j.y) < 190 ? 1 : 0.35, 0, 1));
-      j.vy += (targetVy - j.vy) * Math.min(1, dt*3);
-
-      j.x += j.vx * dt;
-      j.y += j.vy * dt;
-      j.x = clamp(j.x, 24, W - 24);
-
-      // glide corridor: a funnel from the exit point to the DZ
-      if (exitInfo){
-        const f = clamp((j.y - exitInfo.y) / (GROUND_Y - exitInfo.y), 0, 1);
-        const cx = lerp(exitInfo.x, dz.x, f);
-        const half = lerp(34, LEVELS[level].dzHalf + 95, f);
-        if (Math.abs(j.x - cx) < half) corridorTime += dt;
-      }
-
-      // cloud turbulence
-      for (const c of clouds){
-        if (j.x > c.x && j.x < c.x + c.w && j.y > c.y - 8 && j.y < c.y + c.h){
-          j.vx += rand(-160, 160) * dt * 3.2;
-          j.vy += rand(-24, 30) * dt * 3;
-          shake = Math.max(shake, 0.35);
-          if (Math.random() < dt * 1.4) flash('TURBULENCE — SLIP OUT OF THE CLOUD!', 0.7);
-        }
-      }
-
-      // pickups
-      for (const b of bundles){
-        if (!b.got && Math.abs(b.x - j.x) < 30 && Math.abs(b.y - j.y) < 34){
-          b.got = true; sfx.pickup();
-          jumpPickup(150);
-          burst(b.x, b.y, 12, '#f2b705');
-          flash('SUPPLY BUNDLE +150', 0.9);
-        }
-      }
-
-      if (j.y >= GROUND_Y - 30) land();
-    }
-  }
-
-  if (state === 'landed') landingAnim += dt;
-}
-let pickupScore = 0;
-function jumpPickup(n){ pickupScore += n; }
-
-function land(){
-  const j = jumper;
-  j.y = GROUND_Y - 30;
-  const dist = Math.abs(j.x - dz.x);
-  const half = LEVELS[level].dzHalf;
-  let ring, ringPts;
-  if (dist <= 16){ ring = 'DEAD CENTER — BULLSEYE!'; ringPts = 1000; }
-  else if (dist <= half * 0.55){ ring = 'INNER RING'; ringPts = 600; }
-  else if (dist <= half){ ring = 'ON THE DZ'; ringPts = 300; }
-  else if (dist <= half + 70){ ring = 'OFF THE DZ — CLOSE'; ringPts = 50; }
-  else { ring = 'WAY OFF — THE DZ IS BACK THERE'; ringPts = 0; }
-
-  let soft, softPts;
-  if (j.vy <= 64){ soft = 'STAND-UP LANDING!'; softPts = 300; j.plf = 0; }
-  else if (j.vy <= 88){ soft = 'GOOD PLF — TEXTBOOK ROLL'; softPts = 100; j.plf = 1; }
-  else { soft = 'FEET… KNEES… FACE. WALK IT OFF.'; softPts = 0; j.plf = 2; }
-
-  const corridorBonus = canopyTime > 0 ? Math.round(200 * clamp(corridorTime / canopyTime, 0, 1)) : 0;
-  jumpScore = { ring, ringPts, soft, softPts, corridorBonus, pickups: pickupScore, total: ringPts + softPts + corridorBonus + pickupScore };
-  totalScore += jumpScore.total;
-  pickupScore = 0;
-  state = 'landed';
-  sfx.thud();
-  if (ringPts >= 600) setTimeout(()=>sfx.cheer(), 180);
-  burst(j.x, GROUND_Y - 4, 14, '#cbb98a');
+    });
+    if (J.y + 26 >= GY) landNow();
+  } else if (state === 'landed' || state === 'wings') lt += dt;
 }
 
-/* ---------- drawing helpers ---------- */
-function rr(x, y, w, h, r){
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+// ---------- 6) drawing ----------
+function txt(s, x, y, sz, col, al, st) {
+  ctx.font = '800 ' + sz + 'px ' + FONT; ctx.textAlign = al || 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = sz / 5; ctx.strokeStyle = st || 'rgba(10,20,40,.55)';
+  ctx.strokeText(s, x, y); ctx.fillStyle = col || '#fff'; ctx.fillText(s, x, y);
 }
-function burst(x, y, n, color){
-  for (let i=0;i<n;i++) particles.push({ x, y, vx: rand(-70,70), vy: rand(-90,-10), life: rand(.3,.7), color });
-}
-function text(str, x, y, size, color, align, weight){
-  ctx.font = (weight || 'bold') + ' ' + size + 'px "Arial Rounded MT Bold","Helvetica Rounded",system-ui,Arial,sans-serif';
-  ctx.textAlign = align || 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
-  ctx.fillText(str, x, y);
-}
-function panel(x, y, w, h, fill){
-  ctx.fillStyle = fill; rr(x, y, w, h, 14); ctx.fill();
-  ctx.strokeStyle = 'rgba(29,42,30,.35)'; ctx.lineWidth = 2; ctx.stroke();
+function rr(x, y, w, h, r, fill) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); }
+function circ(x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = fill; ctx.fill(); }
+function line(x1, y1, x2, y2, w, col) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.lineWidth = w; ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.stroke();
 }
 
-/* ---------- scene ---------- */
-function drawSky(){
-  const L = LEVELS[level];
-  const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND_Y);
-  if (L.sun === 1){ // day sun
-    ctx.fillStyle = '#ffd94d';
-    ctx.beginPath(); ctx.arc(868, 62, 26, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,217,77,.35)';
-    ctx.beginPath(); ctx.arc(868, 62, 40, 0, 7); ctx.fill();
-  } else if (L.sun === 2){ // sunrise
-    const sg = ctx.createRadialGradient(480, GROUND_Y, 20, 480, GROUND_Y, 420);
-    sg.addColorStop(0, 'rgba(255,190,90,.85)'); sg.addColorStop(1, 'rgba(255,190,90,0)');
-    ctx.fillStyle = sg; ctx.fillRect(0, 0, W, GROUND_Y);
-    ctx.fillStyle = '#ffb84d';
-    ctx.beginPath(); ctx.arc(480, GROUND_Y - 6, 30, Math.PI, 0); ctx.fill();
-  } else { // night: moon + stars
-    ctx.fillStyle = '#f4f1de';
-    ctx.beginPath(); ctx.arc(868, 60, 20, 0, 7); ctx.fill();
-    ctx.fillStyle = LEVELS[level].sky[0];
-    ctx.beginPath(); ctx.arc(878, 54, 17, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.85)';
-    for (let i=0;i<40;i++){
-      const sx = (i * 173 + 41) % W, sy = (i * 97 + 13) % 190;
-      ctx.fillRect(sx, sy, 2, 2);
-    }
+function drawSky() {
+  const g = ctx.createLinearGradient(0, 0, 0, GY);
+  g.addColorStop(0, lv.sky[0]); g.addColorStop(1, lv.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (lv.night) {
+    stars.forEach(s => { ctx.globalAlpha = .5 + .5 * Math.sin(T * 2 + s[0]); circ(s[0], s[1], s[2], '#fff'); });
+    ctx.globalAlpha = 1; circ(850, 110, 30, '#f4f1d0'); circ(862, 102, 26, lv.sky[0]);
+  } else if (lv.dawn) {
+    const sg = ctx.createRadialGradient(170, GY - 30, 10, 170, GY - 30, 260);
+    sg.addColorStop(0, 'rgba(255,240,170,.95)'); sg.addColorStop(1, 'rgba(255,170,90,0)');
+    ctx.fillStyle = sg; ctx.fillRect(0, 150, 500, 400); circ(170, GY - 30, 44, '#fff1a8');
+  } else {
+    const sg = ctx.createRadialGradient(850, 110, 10, 850, 110, 90);
+    sg.addColorStop(0, 'rgba(255,245,170,.9)'); sg.addColorStop(1, 'rgba(255,245,170,0)');
+    ctx.fillStyle = sg; ctx.fillRect(740, 0, 220, 220); circ(850, 110, 30, '#fff3a0');
   }
   // distant hills
-  ctx.fillStyle = LEVELS[level].sun === 0 ? '#2c4630' : '#8fbf7a';
-  ctx.beginPath();
-  ctx.moveTo(0, GROUND_Y);
-  for (let x=0;x<=W;x+=80) ctx.quadraticCurveTo(x+40, GROUND_Y - 34 - Math.sin(x*0.02+level)*10, x+80, GROUND_Y);
-  ctx.lineTo(W, GROUND_Y); ctx.closePath(); ctx.fill();
+  const hc = lv.night ? ['#0e1a3a', '#12254a'] : lv.dawn ? ['#6b4a8a', '#8a5a7a'] : ['#7fc1a0', '#5fae86'];
+  [[hc[0], 60, .008, 0], [hc[1], 36, .013, 2]].forEach(h => {
+    ctx.beginPath(); ctx.moveTo(0, GY);
+    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GY - 22 - h[1] / 2 - Math.sin(x * h[2] + h[3]) * h[1] / 2);
+    ctx.lineTo(W, GY); ctx.fillStyle = h[0]; ctx.fill();
+  });
 }
-
-function drawGround(){
-  const night = LEVELS[level].sun === 0;
-  ctx.fillStyle = night ? '#33512f' : '#69a84f';
-  ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-  // mow stripes
-  ctx.fillStyle = night ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.10)';
-  for (let x=0;x<W;x+=96) ctx.fillRect(x, GROUND_Y, 48, H - GROUND_Y);
-  ctx.fillStyle = night ? '#243a22' : '#4e8a3c';
-  ctx.fillRect(0, GROUND_Y, W, 5);
-
-  /* DZ: concentric rings + panels + windsock */
-  const half = LEVELS[level].dzHalf;
-  ctx.fillStyle = '#f7f3e8';
-  ctx.beginPath(); ctx.ellipse(dz.x, GROUND_Y + 22, half, 13, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#e8641e';
-  ctx.beginPath(); ctx.ellipse(dz.x, GROUND_Y + 22, half * 0.55, 8, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#f7f3e8';
-  ctx.beginPath(); ctx.ellipse(dz.x, GROUND_Y + 22, 16, 4.5, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#c22f1d';
-  ctx.beginPath(); ctx.ellipse(dz.x, GROUND_Y + 22, 8, 2.6, 0, 0, 7); ctx.fill();
-  // DZ panels (letters laid out on the ground, as on real DZs)
-  text('D', dz.x - half - 26, GROUND_Y + 24, 20, '#f2b705');
-  text('Z', dz.x + half + 26, GROUND_Y + 24, 20, '#f2b705');
-
-  // windsock: pole at the DZ edge, sock flies with the surface wind
-  const wx = dz.x - half - 62, wy = GROUND_Y;
-  ctx.strokeStyle = '#5b5344'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx, wy - 44); ctx.stroke();
-  const sw = clamp(windAt(GROUND_Y, time), -40, 40);
-  const dir = sw >= 0 ? 1 : -1;
-  const len = 12 + Math.abs(sw) * 0.55;
-  ctx.fillStyle = '#e8641e';
-  ctx.beginPath();
-  ctx.moveTo(wx, wy - 44);
-  ctx.lineTo(wx + dir * len, wy - 44 + 3 + Math.sin(time*3)*1.5);
-  ctx.lineTo(wx + dir * len, wy - 44 + 9 + Math.sin(time*3)*1.5);
-  ctx.lineTo(wx, wy - 38);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#f7f3e8';
-  ctx.fillRect(wx + dir * len * 0.45, wy - 43, dir * len * 0.2, 7);
+function drawCloud(c, a) {
+  const col = lv.night ? '#3a4672' : lv.dawn ? '#ffd9c0' : '#ffffff';
+  ctx.globalAlpha = a;
+  [[-.6, .15, .5], [-.2, -.3, .62], [.25, -.2, .6], [.62, .12, .45], [0, .25, .7]].forEach(p =>
+    circ(c.x + p[0] * c.w, c.y + Math.sin(T * .5 + c.x) * 3 + p[1] * c.h, p[2] * c.h * 1.5, col));
+  ctx.globalAlpha = 1;
 }
-
-function drawCloud(c, behind){
-  const night = LEVELS[level].sun === 0;
-  ctx.fillStyle = night ? 'rgba(200,210,230,.9)' : 'rgba(255,255,255,.96)';
-  const puffs = 5;
-  for (let i=0;i<puffs;i++){
-    const px = c.x + (c.w / puffs) * i + Math.sin(c.seed + i) * 6;
-    const py = c.y + Math.cos(c.seed + i * 1.7) * 5;
-    const r = c.h * (0.55 + 0.16 * Math.sin(c.seed + i * 2.3));
-    ctx.beginPath(); ctx.arc(px, py, Math.abs(r), 0, 7); ctx.fill();
+function drawGround() {
+  const col = lv.night ? ['#0d2a22', '#173b2f'] : lv.dawn ? ['#4d6a4a', '#6f8a55'] : ['#58b45a', '#7ccb6a'];
+  ctx.fillStyle = col[0]; ctx.fillRect(0, GY, W, H - GY);
+  rr(-10, GY - 6, W + 20, 16, 8, col[1]);
+  const r = lv.dz;                       // DZ rings (flat ellipses on the ground)
+  [[r, '#d8c48a'], [r * .6, '#fff'], [r * .3, '#e5483f']].forEach(e => {
+    ctx.beginPath(); ctx.ellipse(dz, GY + 2, e[0], 11, 0, 0, 7); ctx.fillStyle = e[1]; ctx.fill();
+  });
+  for (let s = -1; s <= 1; s += 2) rr(dz + s * (r + 10) - 7, GY - 2, 14, 8, 3, '#ff8a2a');   // marker panels
+  // trees off the DZ
+  for (let x = 20, i = 0; x < W; x += 38, i++) {
+    if (Math.abs(x - dz) < r + 30) continue;
+    const s = 1 + .4 * Math.sin(i * 2.3);
+    rr(x - 3, GY - 12 * s, 6, 16 * s, 2, lv.night ? '#2a1d14' : '#6b4a2b');
+    circ(x, GY - 22 * s, 15 * s, lv.night ? '#14452f' : '#2f8f4a'); circ(x - 6, GY - 15 * s, 10 * s, lv.night ? '#195a3b' : '#3ca55a');
   }
-  ctx.fillStyle = night ? 'rgba(160,175,200,.55)' : 'rgba(190,215,235,.6)';
-  ctx.beginPath(); ctx.ellipse(c.x + c.w/2, c.y + c.h*0.42, c.w*0.42, c.h*0.3, 0, 0, 7); ctx.fill();
-  if (!behind) return;
+  // windsock on a pole
+  const wx = dz + r + 28, w = windAt(GY), dir = w >= 0 ? 1 : -1, droop = (1 - Math.min(1, Math.abs(w) / 22)) * 1.1;
+  line(wx, GY, wx, GY - 52, 4, '#ddd');
+  ctx.save(); ctx.translate(wx, GY - 50); ctx.scale(dir, 1); ctx.rotate(droop + Math.sin(T * 6) * .04);
+  for (let i = 0; i < 4; i++) rr(i * 12, -8 + i * 1.5, 12.5, 16 - i * 3, 2, i % 2 ? '#fff' : '#ff6a2a');
+  ctx.restore();
 }
-
-function drawCorridor(){
-  if (!exitInfo || (state !== 'canopy')) return;
-  const steps = 14;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(242,183,5,.75)';
-  ctx.lineWidth = 2.5;
-  ctx.setLineDash([9, 8]);
-  for (const side of [-1, 1]){
-    ctx.beginPath();
-    for (let i=0;i<=steps;i++){
-      const f = i / steps;
-      const y = lerp(exitInfo.y, GROUND_Y, f);
-      const cx = lerp(exitInfo.x, dz.x, f);
-      const half = lerp(34, LEVELS[level].dzHalf + 95, f);
-      const x = cx + side * half;
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  }
+function drawPlane() {
+  ctx.save(); ctx.translate(planeX, 58); ctx.scale(1.15, 1.15);
+  rr(-70, -26, 26, 34, 6, '#8b98a8'); rr(-82, -40, 30, 18, 5, '#8b98a8');     // tail + fin
+  rr(-76, -2, 44, 7, 3, '#9aa7b5');                                            // stabilizer
+  rr(-78, -16, 150, 32, 16, '#b4c0cd'); rr(-60, 4, 120, 12, 6, '#8b98a8');     // fuselage + belly
+  ctx.beginPath(); ctx.ellipse(72, 0, 22, 14, 0, 0, 7); ctx.fillStyle = '#b4c0cd'; ctx.fill();
+  rr(58, -9, 22, 8, 4, '#4aa0d8');                                              // cockpit glass
+  if (pt >= 3.6 || state !== 'plane') rr(-58, -12, 20, 22, 4, '#2a3340');       // open jump door
+  const lit = pt >= GREEN || state !== 'plane';
+  circ(-30, -9, 6, lit ? '#3dff6a' : '#ff3b3b');
+  ctx.globalAlpha = .3; circ(-30, -9, 13, lit ? '#3dff6a' : '#ff3b3b'); ctx.globalAlpha = 1;
+  for (let i = 0; i < 5; i++) circ(-8 + i * 11, -4, 3, '#e8f2fb');
+  rr(-14, -26, 78, 9, 4, '#7d8a9a');                                            // high wing
+  [8, 40].forEach(x => {
+    rr(x, -20, 24, 14, 6, '#6c7888');
+    ctx.save(); ctx.translate(x + 26, -13); ctx.rotate(T * 40); ctx.globalAlpha = .45;
+    ctx.beginPath(); ctx.ellipse(0, 0, 3, 17, 0, 0, 7); ctx.fillStyle = '#222'; ctx.fill(); ctx.restore();
+  });
   ctx.restore();
 }
 
-function drawPlane(){
-  const { x, y } = plane;
-  ctx.save();
-  ctx.translate(x, y);
-  // C-130 style silhouette, nose to the right
-  ctx.fillStyle = '#7d8894';
-  rr(-10, -13, 190, 26, 13); ctx.fill();                       // fuselage
-  ctx.beginPath();                                            // nose
-  ctx.moveTo(168, -13); ctx.quadraticCurveTo(196, -6, 196, 2);
-  ctx.quadraticCurveTo(196, 10, 170, 13); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#5d6873';                                   // tail fin
-  ctx.beginPath();
-  ctx.moveTo(-8, -12); ctx.lineTo(-26, -38); ctx.lineTo(-6, -38); ctx.lineTo(12, -12); ctx.closePath(); ctx.fill();
-  ctx.fillRect(-30, -40, 26, 5);                               // tailplane
-  ctx.fillStyle = '#6a7683';                                   // high wing
-  rr(52, -20, 74, 9, 4); ctx.fill();
-  ctx.fillStyle = '#49535d';                                   // engines + props
-  for (const ex of [60, 84, 108]){
-    ctx.fillRect(ex, -12, 10, 8);
-    ctx.fillRect(ex + 12, -20, 2.5, 24);
-  }
-  ctx.fillStyle = '#bfe3f5';                                   // cockpit glass
-  ctx.beginPath(); ctx.ellipse(178, -5, 8, 4.5, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#e8b13c';                                   // stripe
-  ctx.fillRect(-6, 4, 182, 4);
-  // open jump door at the rear + jumpmaster silhouette
-  ctx.fillStyle = '#2e3740';
-  ctx.fillRect(6, -8, 13, 19);
-  ctx.fillStyle = '#39434d';
-  ctx.beginPath(); ctx.arc(12, -2, 4.6, 0, 7); ctx.fill();
-  ctx.fillRect(9, -2, 6, 10);
+// Canopy: olive round dome with gores, vent and scalloped skirt.
+function drawCanopy(x, y, vx, s) {
+  ctx.save(); ctx.translate(x, y - 74 * s); ctx.rotate(clamp(vx / 220, -.25, .25)); ctx.scale(s, s);
+  const rx = 56, ry = 38;
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, Math.PI, 0);
+  for (let i = 0; i < 6; i++) ctx.quadraticCurveTo(rx - (i + .5) * rx / 3, 8, rx - (i + 1) * rx / 3, 0);
+  ctx.fillStyle = lv.night ? '#3e4a22' : '#6b7d3a'; ctx.fill();
+  for (let i = -2; i <= 2; i += 2) { ctx.beginPath(); ctx.ellipse(i * 11, 0, 11, ry, 0, Math.PI, 0); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill(); }
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.25)';
+  for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 19, 3); ctx.quadraticCurveTo(i * 12, -ry * .8, 0, -ry); ctx.stroke(); }
+  circ(0, -ry + 1, 4, '#4a5a28');
+  [-56, -28, 28, 56].forEach(sx => line(sx, 1, sx > 0 ? 5 : -5, 64, 1.5, 'rgba(240,240,230,.8)'));   // suspension lines
   ctx.restore();
-
-  // jump light
-  const gl = greenLight();
-  ctx.fillStyle = gl ? '#37d353' : '#e5484d';
-  ctx.beginPath(); ctx.arc(plane.x + 30, plane.y - 24, 5, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.85)';
-  ctx.font = 'bold 10px system-ui, Arial';
-  ctx.textAlign = 'center';
-  ctx.fillText(gl ? 'GREEN LIGHT' : 'RED LIGHT', plane.x + 30, plane.y - 36);
 }
-
-function drawBundle(b){
-  if (b.got) return;
-  ctx.strokeStyle = 'rgba(60,50,30,.8)'; ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(b.x - 11, b.y - 12); ctx.lineTo(b.x, b.y + 2);
-  ctx.moveTo(b.x + 11, b.y - 12); ctx.lineTo(b.x, b.y + 2);
-  ctx.stroke();
-  ctx.fillStyle = '#8a9a4b';
-  ctx.beginPath(); ctx.arc(b.x, b.y - 13, 12, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#6d5b34';
-  rr(b.x - 8, b.y + 1, 16, 13, 3); ctx.fill();
-  ctx.fillStyle = '#f2b705';
-  ctx.fillRect(b.x - 8, b.y + 6, 16, 3);
-}
-
-function drawJumper(){
-  const j = jumper;
-  if (!j) return;
-  ctx.save();
-  ctx.translate(j.x, j.y);
-
-  if (j.phase === 'freefall'){
-    // static line back to the aircraft
-    ctx.strokeStyle = 'rgba(40,40,40,.55)'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(plane.x + 12 - j.x, plane.y + 8 - j.y); ctx.stroke();
-    // spread-eagle figure
-    ctx.strokeStyle = '#44512e'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(-11, -7); ctx.moveTo(0, 0); ctx.lineTo(11, -7);
-    ctx.moveTo(0, 3); ctx.lineTo(-8, 12); ctx.moveTo(0, 3); ctx.lineTo(8, 12);
-    ctx.stroke();
-    ctx.fillStyle = '#5a6636'; ctx.fillRect(-3.5, -4, 7, 10);
-    ctx.fillStyle = '#d9a066';
-    ctx.beginPath(); ctx.arc(0, -8, 4.6, 0, 7); ctx.fill();
-    ctx.fillStyle = '#3f4a24';
-    ctx.beginPath(); ctx.arc(0, -9.5, 4.8, Math.PI, 0); ctx.fill();
-    ctx.restore();
-    return;
+function drawJumper(x, y, pose) {
+  ctx.save(); ctx.translate(x, y);
+  const olive = '#5d6b2f', dark = '#2c3318';
+  if (pose === 'free') {      // spread-eagle in the air
+    line(-4, -6, -20, -22, 6, olive); line(4, -6, 20, -22, 6, olive);
+    line(-3, 8, -15, 26, 6, olive); line(3, 8, 15, 26, 6, olive);
+  } else if (pose === 'flare') {   // legs forward, toggles pulled down
+    line(-5, -6, -9, 4, 5, olive); line(5, -6, 9, 4, 5, olive);
+    line(-3, 8, 4, 22, 6, olive); line(3, 8, 11, 22, 6, olive);
+    circ(5, 24, 4.5, dark); circ(12, 24, 4.5, dark);
+  } else if (pose === 'stand') {
+    line(-5, -6, -9, 6, 5, olive); line(5, -6, 9, 6, 5, olive);
+    line(-3, 8, -4, 22, 6, olive); line(3, 8, 4, 22, 6, olive);
+  } else {                     // hanging under canopy, hands on risers
+    line(-5, -6, -9, -24, 5, olive); line(5, -6, 9, -24, 5, olive);
+    line(-3, 8, -4, 22, 6, olive); line(3, 8, 4, 22, 6, olive);
   }
-
-  // under canopy: swing around the canopy center
-  ctx.rotate(j.swing * 0.55);
-  const landed = state === 'landed';
-  // suspension lines
-  ctx.strokeStyle = 'rgba(50,45,35,.75)'; ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  for (const lx of [-30, -18, -6, 6, 18, 30]){
-    ctx.moveTo(lx, -34); ctx.lineTo(0, 0);
-  }
-  ctx.stroke();
-  // olive round canopy (T-11 style) with a scalloped skirt
-  ctx.fillStyle = '#66713c';
-  ctx.beginPath();
-  ctx.arc(0, -36, 36, Math.PI, 0);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#79854a';
-  ctx.beginPath(); ctx.arc(0, -36, 36, Math.PI, 0); ctx.lineTo(36, -36);
-  ctx.quadraticCurveTo(24, -30, 12, -36);
-  ctx.quadraticCurveTo(0, -30, -12, -36);
-  ctx.quadraticCurveTo(-24, -30, -36, -36);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#57632f';
-  ctx.fillRect(-3, -74, 6, 5); // apex vent
-
-  // jumper figure: helmet, torso, legs together (feet and knees together!)
-  const legSwing = landed ? 0 : Math.sin(time * 2.2) * 2.5 + j.swing * 10;
-  const flareLift = j.flareAnim * 4;
-  ctx.fillStyle = '#d9a066';
-  ctx.beginPath(); ctx.arc(0, 2, 5, 0, 7); ctx.fill();
-  ctx.fillStyle = '#3f4a24';
-  ctx.beginPath(); ctx.arc(0, 0.5, 5.4, Math.PI, 0); ctx.fill(); // helmet
-  ctx.fillStyle = '#5a6636';
-  rr(-4.5, 6, 9, 13, 3); ctx.fill();                              // torso + reserve
-  ctx.fillStyle = '#8a9a4b'; ctx.fillRect(-4.5, 11, 9, 4);        // reserve chute
-  ctx.strokeStyle = '#4a552c'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath();
-  if (landed && j.plf > 0){
-    // PLF roll: figure tipped over
-    ctx.moveTo(0, 16); ctx.lineTo(13, 22); ctx.moveTo(13, 22); ctx.lineTo(22, 17);
-  } else {
-    ctx.moveTo(-1.5, 18); ctx.lineTo(-2.5 + legSwing * 0.3, 30 - flareLift);
-    ctx.moveTo(1.5, 18); ctx.lineTo(2.5 + legSwing * 0.3, 30 - flareLift);
-  }
-  ctx.stroke();
+  if (pose !== 'flare') { circ(-4, 24, 4.5, dark); circ(4, 24, 4.5, dark); }
+  rr(-8, -12, 16, 22, 6, olive); rr(-8, -2, 16, 4, 2, '#8a9650'); rr(-3, -12, 3, 22, 1, '#a9b56a');   // harness
+  rr(-6, 8, 12, 9, 3, '#3a4420');                                                                       // reserve pack
+  circ(0, -19, 7, '#f0c08a'); ctx.beginPath(); ctx.arc(0, -20, 8, Math.PI, 0); ctx.fillStyle = '#4c5a26'; ctx.fill();
+  rr(-9, -21, 18, 3, 1.5, '#4c5a26');                                                                   // helmet
   ctx.restore();
-
-  if (landed && j.plf === 2 && landingAnim < 0.9){
-    text('★', j.x + 16, j.y - 44 + Math.sin(time*9)*2, 15, '#f2b705');
-    text('★', j.x - 15, j.y - 38 + Math.cos(time*11)*2, 12, '#f2b705');
-  }
 }
-
-function drawParticles(){
-  for (const p of particles){
-    ctx.globalAlpha = clamp(p.life * 2, 0, 1);
-    ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 7); ctx.fill();
+function drawBundle(b) {
+  ctx.save(); ctx.translate(b.x, b.y);
+  ctx.beginPath(); ctx.ellipse(0, -20, 15, 11, 0, Math.PI, 0); ctx.fillStyle = '#ff8a2a'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -20, 5, 11, 0, Math.PI, 0); ctx.fillStyle = '#fff'; ctx.fill();
+  line(-15, -20, -2, -4, 1, '#eee'); line(15, -20, 2, -4, 1, '#eee');
+  rr(-8, -4, 16, 13, 3, '#c98a3a'); rr(-8, 0, 16, 3, 1, '#8c5c1c'); rr(-2, -4, 4, 13, 1, '#8c5c1c');
+  ctx.restore();
+}
+function drawCorridor() {
+  if (state !== 'free' && state !== 'canopy') return;
+  const a = corr(y0), b = corr(GY);
+  ctx.beginPath(); ctx.moveTo(a.c - a.hw, y0); ctx.lineTo(a.c + a.hw, y0); ctx.lineTo(b.c + b.hw, GY); ctx.lineTo(b.c - b.hw, GY);
+  ctx.closePath(); ctx.fillStyle = 'rgba(255,210,63,.08)'; ctx.fill();
+  ctx.setLineDash([14, 10]); ctx.lineDashOffset = -T * 20;
+  ctx.beginPath(); ctx.moveTo(a.c - a.hw, y0); ctx.lineTo(b.c - b.hw, GY);
+  ctx.moveTo(a.c + a.hw, y0); ctx.lineTo(b.c + b.hw, GY);
+  ctx.lineWidth = 4; ctx.strokeStyle = '#ffd23f'; ctx.lineCap = 'round'; ctx.stroke(); ctx.setLineDash([]);
+}
+// The jumper after touchdown: stand-up, PLF roll, or the dreaded face-plant.
+function drawLanded() {
+  const L = land, d = L.dir;
+  ctx.beginPath(); ctx.ellipse(L.x - d * 54, GY - 3, 50, 9, 0, 0, 7); ctx.fillStyle = '#5b6b30'; ctx.fill();   // collapsed canopy
+  ctx.beginPath(); ctx.ellipse(L.x - d * 40, GY - 9, 26, 8, 0, 0, 7); ctx.fillStyle = '#6b7d3a'; ctx.fill();
+  if (L.gk === 'stand') drawJumper(L.x, GY - 26, 'stand');
+  else {
+    ctx.save(); ctx.translate(L.x, GY - 11); ctx.rotate(d * Math.PI / 2); drawJumper(0, 0, 'stand'); ctx.restore();
+    if (L.gk === 'face') for (let i = 0; i < 3; i++)
+      txt('★', L.x + d * 36 + Math.cos(T * 5 + i * 2.1) * 20, GY - 44 + Math.sin(T * 5 + i * 2.1) * 8, 16, '#ffd23f');
+  }
+  if (lt < .7) for (let i = 0; i < 6; i++) {         // dust puffs
+    ctx.globalAlpha = .6 * (1 - lt / .7);
+    circ(L.x + (i - 2.5) * 14 * (1 + lt * 2), GY - 4 - lt * 20 * (i % 2 + 1), 5 + lt * 14, '#e8dcc0');
   }
   ctx.globalAlpha = 1;
 }
 
-function drawHUD(){
-  panel(10, 10, 300, 40, 'rgba(247,243,232,.92)');
-  text(LEVELS[level].name, 24, 30, 15, '#3f4a24', 'left');
-  text('SCORE ' + totalScore, 946, 30, 16, '#3f4a24', 'right');
-  if (state === 'canopy' || state === 'fall'){
-    // wind + altitude readouts
-    panel(10, 58, 252, 40, 'rgba(247,243,232,.92)');
-    const wk = windKnots(jumper.y);
-    const arrow = wk > 2 ? '→' : wk < -2 ? '←' : '·';
-    text('WIND ' + arrow + ' ' + Math.abs(wk) + ' KT', 24, 78, 14, wk > 16 ? '#c22f1d' : '#3f4a24', 'left');
-    text('ALT ' + altitudeFt(jumper.y) + ' FT', 946, 78, 14, '#3f4a24', 'right');
-    if (jumper.flareAnim > 0.4 && altitudeFt(jumper.y) < 260)
-      text('FLARE!', jumper.x, jumper.y - 92, 15, '#e8641e');
-  }
-  if (flashTimer > 0){
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 6;
-    text(flashMsg, W/2, 118, 21, '#ffffff');
-    ctx.restore();
-  }
-  if (muted) text('SOUND OFF (M)', 946, 104, 11, 'rgba(255,255,255,.8)', 'right');
+// ---------- 7) HUD, screens, main loop ----------
+function arrow(x, y, len, col) {
+  if (Math.abs(len) < 2) return;
+  const d = Math.sign(len);
+  line(x - len / 2, y, x + len / 2, y, 4, col);
+  ctx.beginPath(); ctx.moveTo(x + len / 2 + d * 8, y); ctx.lineTo(x + len / 2, y - 6); ctx.lineTo(x + len / 2, y + 6);
+  ctx.closePath(); ctx.fillStyle = col; ctx.fill();
 }
+function panel(x, y, w, h) { rr(x, y, w, h, 14, 'rgba(8,20,40,.5)'); }
 
-function drawJumpmaster(){
-  if (state !== 'plane') return;
-  const msg = greenLight() && jmIndex >= JUMPMASTER.length
-    ? 'GREEN LIGHT — GO!  (SPACE)'
-    : JUMPMASTER[Math.min(jmIndex, JUMPMASTER.length - 1)];
-  panel(W/2 - 240, H - 118, 480, 46, 'rgba(29,42,30,.88)');
-  text(msg, W/2, H - 95, 19, greenLight() && jmIndex >= JUMPMASTER.length ? '#7be382' : '#f7f3e8');
-  text('Exit on the green light for the shortest ride to the DZ.', W/2, H - 66, 12.5, 'rgba(230,235,240,.75)');
+function drawHUD() {
+  panel(10, 10, 230, 74);
+  txt('JUMP ' + (Math.min(jump, 4) + 1) + '/5 · ' + lv.name, 22, 28, 15, '#cfe8ff', 'left');
+  txt('SCORE ' + Math.floor(score), 22, 56, 26, '#ffd23f', 'left');
+  const alt = state === 'plane' ? 1250 : state === 'landed' ? 0 : Math.max(0, Math.round((GY - J.y - 26) * FT_PER_PX));
+  panel(W - 250, 10, 240, 74);
+  txt('ALT ' + alt + ' ft', W - 238, 28, 15, '#cfe8ff', 'left');
+  const w = state === 'plane' ? windAt(EXIT_Y) : windAt(Math.min(J.y, GY)), kt = Math.round(Math.abs(w) * .3);
+  txt('WIND ' + (kt === 0 ? 'CALM' : kt + ' kt'), W - 238, 56, 22, '#fff', 'left');
+  arrow(W - 40, 56, clamp(w, -50, 50) * .6, '#ffd23f');
+  if (Math.abs(gustAt()) > lv.wind * .2) txt('GUST!', W - 125, 28, 15, '#ff9a5a', 'left');
+  // wind layers ladder: arrows at high / middle / low altitude
+  if (state !== 'title' && state !== 'wings') {
+    rr(8, 100, 56, 392, 12, 'rgba(8,20,40,.28)');
+    for (let i = 0; i < 3; i++) {
+      const yy = GY - (1 - i / 2) * (GY - EXIT_Y) + (i === 0 ? 40 : i === 2 ? -30 : 0);
+      arrow(36, yy, lv.layers[i] * 34, '#fff');
+    }
+    if (state === 'canopy' || state === 'free') circ(58, J.y, 4, '#ffd23f');
+  }
+  if (state === 'canopy') {
+    panel(W / 2 - 100, 94, 200, 40);
+    txt('FLARE', W / 2 - 90, 108, 12, '#cfe8ff', 'left');
+    rr(W / 2 - 90, 116, 180, 10, 5, 'rgba(255,255,255,.2)'); rr(W / 2 - 90, 116, 180 * flare / 1.4, 10, 5, flare > .3 ? '#7dff8a' : '#ff7a5a');
+    const c = corr(J.y);
+    if (Math.abs(J.x - c.c) <= c.hw) txt('IN CORRIDOR +' + Math.round(corrT * 12), W / 2, 148, 15, '#ffd23f');
+    if (J.y + 26 > GY - 95 && flare > 0) txt('FLARE NOW  ▼', W / 2, 176, 24 + Math.sin(T * 14) * 2, '#fff');
+  }
+  if (state === 'plane') {
+    const idx = pt >= GREEN ? 4 : CALLS.reduce((a, c, i) => pt >= c[0] ? i : a, -1);
+    if (idx >= 0) {
+      const green = idx === 4;
+      txt(green ? 'GREEN LIGHT — GO!  (SPACE)' : CALLS[idx][1], W / 2, 190, green ? 46 : 40, green ? '#6dff8a' : '#fff');
+    } else txt('Get ready…', W / 2, 190, 34, '#fff');
+    txt(hint > 0 ? 'Wait for "STAND IN THE DOOR!"' : 'SPACE / TAP to exit — best on the green light', W / 2, 240, 18, hint > 0 ? '#ffd23f' : '#e8f4ff');
+  }
+  pops.forEach(p => { ctx.globalAlpha = Math.min(1, p.life); txt(p.txt, clamp(p.x, 130, W - 130), p.y, 20, p.col); ctx.globalAlpha = 1; });
+  txt(muted ? 'M: SOUND OFF' : 'M: SOUND ON', W / 2, H - 12, 11, 'rgba(255,255,255,.55)', 'center', 'rgba(0,0,0,.3)');
+  if (touchUI) {   // on-screen touch buttons
+    [['left', '◀'], ['right', '▶'], ['up', 'DIVE'], ['down', 'FLARE']].forEach(b => {
+      const r = BT[b[0]], on = held(b[0]);
+      rr(r[0], r[1], r[2], r[3], 18, on ? 'rgba(255,210,63,.8)' : 'rgba(255,255,255,.28)');
+      txt(b[1], r[0] + r[2] / 2, r[1] + r[3] / 2, b[1].length > 1 && b[1][0] !== '◀' && b[1][0] !== '▶' ? 20 : 34, '#fff');
+    });
+  }
 }
+function card(x, y, w, h) { rr(x, y, w, h, 24, 'rgba(8,20,40,.78)'); }
 
-function drawLanded(){
-  if (!jumpScore) return;
-  panel(W/2 - 235, 128, 470, 252, 'rgba(247,243,232,.97)');
-  text(jumpScore.ring, W/2, 162, 21, '#c2510f');
-  text(jumpScore.soft, W/2, 194, 16, '#3f4a24');
-  ctx.strokeStyle = '#d8d0ba'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(W/2 - 190, 216); ctx.lineTo(W/2 + 190, 216); ctx.stroke();
-  const rows = [
-    ['Landing accuracy', jumpScore.ringPts],
-    ['Landing fall', jumpScore.softPts],
-    ['Glide corridor', jumpScore.corridorBonus],
-    ['Supply bundles', jumpScore.pickups]
-  ];
-  rows.forEach((r, i)=>{
-    text(r[0], W/2 - 190, 240 + i * 26, 14.5, '#5a5344', 'left');
-    text('+' + r[1], W/2 + 190, 240 + i * 26, 14.5, '#3f4a24', 'right');
+function drawTitle() {
+  card(150, 90, 660, 340);
+  txt('PARATROOPER', W / 2, 150, 66, '#ffd23f');
+  txt('STICK THE LANDING', W / 2, 212, 36, '#fff');
+  txt('Five jumps. Earn your wings. Airborne All The Way!', W / 2, 262, 20, '#cfe8ff');
+  txt('← → steer     ↑ dive     ↓ flare before touchdown     SPACE exit / continue', W / 2, 312, 16, '#e8f4ff');
+  txt('Hit the DZ, collect supplies, stay in the gold corridor, land soft.', W / 2, 340, 16, '#e8f4ff');
+  txt('PRESS SPACE OR TAP TO BEGIN', W / 2, 394, 26 + Math.sin(T * 5) * 1.5, '#7dff8a');
+}
+function drawResult() {
+  if (lt < .7) return;
+  card(280, 100, 400, 280);
+  txt(land.ring, W / 2, 140, land.ring.length > 20 ? 22 : 32, land.ring[0] === 'O' ? '#ff9a7a' : '#ffd23f');
+  txt(land.grade, W / 2, 190, 28, land.gk === 'stand' ? '#7dff8a' : land.gk === 'plf' ? '#ffe27a' : '#ff7a7a');
+  if (land.gk === 'face') txt('Feet and knees together next time!', W / 2, 220, 15, '#cfe8ff');
+  const rows = [['Exit', jb.exit], ['DZ ring', jb.ring], ['Landing', jb.grade], ['Corridor', jb.corr], ['Supplies', jb.bund]];
+  rows.forEach((r, i) => {
+    txt(r[0], 320, 256 + i * 24, 17, '#cfe8ff', 'left'); txt((r[1] >= 0 ? '+' : '') + r[1], 640, 256 + i * 24, 17, '#fff', 'right');
   });
-  text('JUMP TOTAL  ' + jumpScore.total, W/2, 240 + 4 * 26 + 4, 18, '#c2510f');
-  text(level >= LEVELS.length - 1 ? 'Press ENTER — wings ceremony' : 'Press ENTER for Jump ' + (level + 2), W/2, 240 + 4 * 26 + 32, 13, '#7a7462');
+  txt(lt > 1.1 ? (jump >= 4 ? 'SPACE / TAP FOR YOUR WINGS' : 'SPACE / TAP FOR NEXT JUMP') : '', W / 2, 400, 20, '#7dff8a');
 }
-
-function drawWings(){
-  ctx.fillStyle = 'rgba(20,28,38,.55)'; ctx.fillRect(0, 0, W, H);
-  panel(W/2 - 300, 120, 600, 300, 'rgba(247,243,232,.98)');
-  // jump wings: shield + canopy + wings
-  ctx.save(); ctx.translate(W/2, 196);
-  ctx.fillStyle = '#c0c6cc';
-  for (const s of [-1, 1]){
-    ctx.beginPath();
-    ctx.moveTo(s * 14, 0);
-    ctx.quadraticCurveTo(s * 62, -20, s * 104, -8);
-    ctx.quadraticCurveTo(s * 62, 2, s * 104, 10);
-    ctx.quadraticCurveTo(s * 60, 12, s * 14, 12);
-    ctx.closePath(); ctx.fill();
+function drawWings() {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0e2a5a'); g.addColorStop(1, '#3b7bd0');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  stars.forEach(s => { ctx.globalAlpha = .4; circ(s[0], s[1], s[2], '#fff'); }); ctx.globalAlpha = 1;
+  const cx = W / 2, cy = 190, gold = ctx.createLinearGradient(0, cy - 60, 0, cy + 40);
+  gold.addColorStop(0, '#fff2a8'); gold.addColorStop(1, '#d9a21b');
+  for (let s = -1; s <= 1; s += 2) {          // jump wings: layered feathers
+    for (let k = 0; k < 6; k++) {
+      ctx.save(); ctx.translate(cx + s * (60 + k * 30), cy + 14 - k * 9); ctx.rotate(s * -.18);
+      ctx.beginPath(); ctx.ellipse(0, 0, 44 - k * 3, 10, 0, 0, 7); ctx.fillStyle = k % 2 ? '#e8b72a' : gold; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#a97800'; ctx.stroke(); ctx.restore();
+    }
   }
-  ctx.fillStyle = '#8f979f';
-  ctx.beginPath(); ctx.arc(0, -2, 17, Math.PI, 0); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#e8641e';
-  ctx.fillRect(-2.5, -2, 5, 20);
-  ctx.beginPath(); ctx.arc(0, 21, 4, 0, 7); ctx.fill();
-  ctx.restore();
-  text('YOU EARNED YOUR WINGS', W/2, 262, 27, '#3f4a24');
-  text('Five jumps. Five landings. Airborne All The Way.', W/2, 296, 15, '#5a5344');
-  text('FINAL SCORE  ' + totalScore, W/2, 330, 20, '#c2510f');
-  text('Blue skies and soft landings, trooper.', W/2, 362, 14, '#7a7462');
-  text('Press ENTER to jump again', W/2, 392, 13, '#7a7462');
+  ctx.beginPath(); ctx.moveTo(cx - 44, cy - 50); ctx.lineTo(cx + 44, cy - 50); ctx.lineTo(cx + 44, cy + 10);
+  ctx.quadraticCurveTo(cx + 40, cy + 50, cx, cy + 66); ctx.quadraticCurveTo(cx - 40, cy + 50, cx - 44, cy + 10); ctx.closePath();
+  ctx.fillStyle = '#16356b'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#ffd23f'; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(cx, cy - 6, 28, 24, 0, Math.PI, 0); ctx.fillStyle = '#6b7d3a'; ctx.fill();   // canopy emblem
+  line(cx - 26, cy - 4, cx, cy + 30, 2, '#eee'); line(cx + 26, cy - 4, cx, cy + 30, 2, '#eee'); circ(cx, cy + 32, 4, '#eee');
+  txt('JUMP WINGS EARNED!', cx, 310, 48, '#ffd23f');
+  txt('FINAL SCORE  ' + Math.floor(score), cx, 366, 36, '#fff');
+  const rank = score >= 5000 ? 'HONOR GRADUATE' : score >= 3000 ? 'FULLY QUALIFIED' : 'WINGS PINNED ON';
+  txt(rank, cx, 408, 24, '#7dff8a');
+  txt('Airborne All The Way!   Blue skies and soft landings!', cx, 458, 20, '#cfe8ff');
+  txt('SPACE / TAP TO JUMP AGAIN', cx, 510 + Math.sin(T * 5) * 2, 24, '#ffe27a');
 }
 
-function drawTitle(){
-  ctx.fillStyle = 'rgba(20,28,38,.38)'; ctx.fillRect(0, 0, W, H);
-  panel(W/2 - 320, 108, 640, 300, 'rgba(247,243,232,.97)');
-  text('PARATROOPER', W/2, 158, 44, '#3f4a24');
-  text('STICK THE LANDING', W/2, 198, 24, '#c2510f');
-  text('Exit the aircraft on the green light. Ride the wind layers,', W/2, 244, 15, '#5a5344');
-  text('slip the clouds, stay on the glide corridor, and put your', W/2, 268, 15, '#5a5344');
-  text('boots on the DZ. Five jumps to earn your wings.', W/2, 292, 15, '#5a5344');
-  text('← → steer · ↓ flare before touchdown · ↑ slip to dive', W/2, 326, 13.5, '#7a7462');
-  text('Feet and knees together. Always.', W/2, 350, 13.5, '#7a7462');
-  panel(W/2 - 110, 366, 220, 34, '#e8641e');
-  text('PRESS SPACE TO STAND UP', W/2, 383, 14.5, '#ffffff');
-}
-
-/* ---------- main draw ---------- */
-function draw(){
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b1d33'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(scale, 0, 0, scale, offX, offY);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  if (state === 'wings') { drawWings(); ctx.restore(); return; }
   ctx.save();
-  if (shake > 0) ctx.translate(rand(-1,1) * shake * 9, rand(-1,1) * shake * 7);
-  drawSky();
-  for (const c of clouds) drawCloud(c, false);
-  drawGround();
-  drawCorridor();
-  for (const b of bundles) drawBundle(b);
-  if (state === 'plane' || state === 'fall') drawPlane();
-  drawJumper();
-  drawParticles();
+  if (shake > 0) ctx.translate((Math.random() - .5) * shake * 2, (Math.random() - .5) * shake * 2);
+  drawSky(); clouds.forEach(c => drawCloud(c, .92)); drawGround(); drawCorridor();
+  bundles.forEach(b => { if (!b.got) drawBundle(b); });
+  if (state === 'plane' || state === 'free') drawPlane();
+  if (state === 'free') {
+    line(planeX - 62 * 1.15, 66, J.x, J.y - 8, 2, 'rgba(255,255,255,.7)');      // static line paying out
+    drawJumper(J.x, J.y, 'free');
+  } else if (state === 'canopy') {
+    const s = Math.min(1, ft / .5), fl = held('down') && flare > 0;
+    if (s < 1) line(J.x, J.y - 10, J.x, J.y - 60 * s, 2, '#eee');
+    drawCanopy(J.x, J.y, J.vx, s); drawJumper(J.x, J.y, fl ? 'flare' : 'hang');
+    if (inCloud) clouds.forEach(c => drawCloud(c, .38));
+  } else if (state === 'landed') drawLanded();
   ctx.restore();
-
-  drawHUD();
-  if (state === 'plane') drawJumpmaster();
-  if (state === 'title') drawTitle();
-  if (state === 'landed') drawLanded();
-  if (state === 'wings') drawWings();
+  if (state === 'title') { drawTitle(); } else { drawHUD(); if (state === 'landed') drawResult(); }
+  ctx.restore();
 }
 
-/* ---------- main loop ---------- */
-let lastTs = 0;
-function frame(ts){
-  const dt = Math.min((ts - lastTs) / 1000 || 0, 0.05);
-  lastTs = ts;
-  update(dt);
-  draw();
-  requestAnimationFrame(frame);
+let last = 0;
+function frame(ts) {
+  const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts;
+  update(dt); draw(); requestAnimationFrame(frame);
 }
+setupScene();
 requestAnimationFrame(frame);
 </script>
 </body>
