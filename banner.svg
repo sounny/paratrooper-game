@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6fb0e6"/>
+      <stop offset="1" stop-color="#e2f2fd"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="480" fill="url(#sky)"/>
+  <circle cx="1080" cy="70" r="34" fill="#ffd94d"/>
+  <g fill="#ffffff" opacity="0.95">
+    <ellipse cx="220" cy="90" rx="70" ry="22"/>
+    <ellipse cx="270" cy="78" rx="46" ry="18"/>
+    <ellipse cx="880" cy="150" rx="80" ry="24"/>
+    <ellipse cx="940" cy="136" rx="50" ry="19"/>
+  </g>
+  <path d="M0 400 Q300 372 600 396 T1200 392 L1200 480 L0 480 Z" fill="#69a84f"/>
+  <ellipse cx="830" cy="428" rx="120" ry="17" fill="#f7f3e8"/>
+  <ellipse cx="830" cy="428" rx="66" ry="10" fill="#e8641e"/>
+  <ellipse cx="830" cy="428" rx="24" ry="5" fill="#f7f3e8"/>
+  <ellipse cx="830" cy="428" rx="11" ry="3" fill="#c22f1d"/>
+  <g>
+    <path d="M120 108 h150 a16 13 0 0 1 16 13 a16 13 0 0 1 -16 13 h-150 a14 13 0 0 1 -14 -13 a14 13 0 0 1 14 -13z" fill="#7d8894"/>
+    <path d="M112 96 L92 66 L112 66 L128 94 Z" fill="#5d6873"/>
+    <rect x="168" y="86" width="70" height="9" rx="4" fill="#6a7683"/>
+    <rect x="108" y="116" width="176" height="5" fill="#e8b13c"/>
+    <ellipse cx="272" cy="112" rx="9" ry="5" fill="#bfe3f5"/>
+  </g>
+  <g>
+    <path d="M470 130 A52 42 0 0 1 574 130 L562 138 A40 32 0 0 0 482 138 Z" fill="#66713c"/>
+    <path d="M486 136 L516 190 M508 140 L520 190 M538 140 L524 190 M558 136 L528 190" stroke="#3c382c" stroke-width="2.4" fill="none"/>
+    <circle cx="522" cy="194" r="7" fill="#d9a066"/>
+    <path d="M515 192 a7 7 0 0 1 14 0 Z" fill="#3f4a24"/>
+    <rect x="515" y="200" width="14" height="18" rx="4" fill="#5a6636"/>
+    <path d="M518 218 L516 236 M526 218 L528 236" stroke="#4a552c" stroke-width="4.6" stroke-linecap="round"/>
+  </g>
+  <text x="60" y="330" font-family="'Arial Rounded MT Bold','Helvetica Rounded',Arial,sans-serif" font-size="64" font-weight="bold" fill="#3f4a24">PARATROOPER</text>
+  <text x="62" y="372" font-family="'Arial Rounded MT Bold','Helvetica Rounded',Arial,sans-serif" font-size="30" font-weight="bold" fill="#c2510f" letter-spacing="4">STICK THE LANDING</text>
+  <text x="62" y="448" font-family="Arial,sans-serif" font-size="19" fill="#33512f">Airborne All The Way · Blue skies and soft landings</text>
+</svg>
