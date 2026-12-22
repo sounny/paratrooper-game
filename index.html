@@ -249,6 +249,17 @@
       color: #eef5ff;
     }
 
+    .icon-btn.muted {
+      background: #ffe9e5;
+      border-color: rgba(232, 93, 74, 0.45);
+      opacity: 0.88;
+    }
+
+    .icon-btn.dark.muted {
+      background: rgba(82, 34, 34, 0.88);
+      border-color: rgba(255, 138, 120, 0.48);
+    }
+
     /* Jumpmaster banner */
     .jm-banner {
       align-self: center;
@@ -678,11 +689,28 @@
     }
 
     .jump-log-cell {
+      appearance: none;
+      width: 100%;
       background: #f3f7fa;
       border: 1.5px solid rgba(24, 37, 50, 0.08);
       border-radius: 12px;
       padding: 7px 4px;
       font-family: var(--font-display);
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .jump-log-cell:hover {
+      transform: translateY(-2px);
+      border-color: var(--sky);
+      background: #e9f5ff;
+    }
+
+    .wings-practice-hint {
+      margin: -8px 0 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-soft);
     }
 
     .jump-log-cell .jnum {
@@ -901,7 +929,7 @@
       </div>
 
       <button class="primary-btn" id="btnStart">BOARD THE C-130</button>
-      <div class="motto-foot">AIRBORNE ALL THE WAY · 5 JUMPS FOR JUMP WINGS · P PAUSE · M MUTE</div>
+      <div class="motto-foot">AIRBORNE ALL THE WAY · 5 JUMPS FOR JUMP WINGS · R RETRY · P PAUSE · M MUTE</div>
     </div>
   </div>
 
@@ -927,6 +955,7 @@
 
       <p class="flavor-quote" id="sumFlavor">Blue skies and soft landings.</p>
       <button class="primary-btn" id="btnNextJump">NEXT JUMP</button>
+      <button class="secondary-btn" id="btnSummaryRetry">RETRY JUMP (R)</button>
     </div>
   </div>
 
@@ -965,6 +994,7 @@
       </div>
 
       <div class="jump-log" id="wingsJumpLog"></div>
+      <div class="wings-practice-hint">Click any jump above to practice it, or JUMP AGAIN for a full 5-jump run.</div>
 
       <p class="flavor-quote">
         "Airborne All The Way! Blue skies and soft landings, trooper."
@@ -981,6 +1011,7 @@
       <h1 style="font-size:30px;margin-bottom:10px;">HOLDING PATTERN</h1>
       <p class="lead">Take a breather - your canopy is holding steady.</p>
       <button class="primary-btn" id="btnResume">RESUME JUMP</button>
+      <button class="secondary-btn" id="btnRetryJump">RETRY THIS JUMP (R)</button>
       <button class="secondary-btn" id="btnRestartMission">RESTART FROM JUMP 1</button>
     </div>
   </div>
@@ -1435,6 +1466,10 @@
           }
         }
 
+        playGustSwell() {
+          this.noiseBurst(0.42, 360, 0.06);
+        }
+
         playWingsFanfare() {
           const notes = [
             [523.25, 0.15, 0.00],
@@ -1506,12 +1541,16 @@
          ===================================================================== */
       const kbInput = { left: false, right: false, dive: false, flare: false };
       const touchInput = { left: false, right: false, dive: false, flare: false };
+      const dragInput = { left: false, right: false, dive: false, flare: false };
       const gpInput = { left: false, right: false, dive: false, flare: false };
       let prevGpA = false;
       let prevGpStart = false;
+      let activeCanvasPointerId = null;
+      let dragStartX = 0;
+      let dragStartY = 0;
 
       function isControlHeld(key) {
-        return kbInput[key] || touchInput[key] || gpInput[key];
+        return kbInput[key] || touchInput[key] || dragInput[key] || gpInput[key];
       }
 
       function syncControlButtons() {
@@ -1522,12 +1561,13 @@
       }
 
       function clearHeldInputs() {
-        for (const obj of [kbInput, touchInput, gpInput]) {
+        for (const obj of [kbInput, touchInput, dragInput, gpInput]) {
           obj.left = false;
           obj.right = false;
           obj.dive = false;
           obj.flare = false;
         }
+        activeCanvasPointerId = null;
         syncControlButtons();
       }
 
@@ -1558,12 +1598,50 @@
         triggerExitAction();
       });
 
-      canvas.addEventListener("pointerdown", () => {
-        if (state.mode === "flyover" && !state.paused) {
+      function endCanvasDrag(e) {
+        if (e && activeCanvasPointerId !== null && e.pointerId !== activeCanvasPointerId) return;
+        activeCanvasPointerId = null;
+        dragInput.left = false;
+        dragInput.right = false;
+        dragInput.dive = false;
+        dragInput.flare = false;
+        syncControlButtons();
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (state.paused) return;
+        if (state.mode === "flyover") {
           sound.ensureContext();
           triggerExitAction();
+        } else if (state.mode === "canopy") {
+          sound.ensureContext();
+          activeCanvasPointerId = e.pointerId;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          try {
+            canvas.setPointerCapture(e.pointerId);
+          } catch (_) {}
         }
       });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (activeCanvasPointerId === null || e.pointerId !== activeCanvasPointerId) return;
+        if (state.mode !== "canopy" || state.paused) {
+          endCanvasDrag(e);
+          return;
+        }
+        const dx = e.clientX - dragStartX;
+        const dy = e.clientY - dragStartY;
+        dragInput.left = dx < -18;
+        dragInput.right = dx > 18;
+        dragInput.flare = dy > 32;
+        dragInput.dive = dy < -38;
+        syncControlButtons();
+      });
+
+      canvas.addEventListener("pointerup", endCanvasDrag);
+      canvas.addEventListener("pointercancel", endCanvasDrag);
+      canvas.addEventListener("lostpointercapture", endCanvasDrag);
 
       /* =====================================================================
          6. GAME STATE
@@ -1575,6 +1653,9 @@
         time: 0,
         jumpIdx: 0,
         totalScore: 0,
+        jumpStartScore: 0,
+        wingsUnlocked: false,
+        practiceMode: false,
         history: [],
 
         // Viewport transform (updated on resize)
@@ -1588,6 +1669,7 @@
         jump: JUMPS[0],
         exitOptimalX: 460,
         corridorCtrlX: 500,
+        corridorPoints: [],
         plane: { x: -120, y: PLANE_Y, propPhase: 0, greenLight: false, callIndex: -1, jumped: false },
         jumper: null,
         clouds: [],
@@ -1604,6 +1686,7 @@
         shakeMag: 0,
         gustValue: 0,
         gustActive: false,
+        gustAudioCooldown: 0,
         inCloud: false,
         inCorridor: false,
         corridorTime: 0,
@@ -1688,13 +1771,54 @@
         return clamp(raw, 340, 620);
       }
 
+      function buildCorridorProfile(jump) {
+        const y0 = PLANE_Y + 68;
+        const y1 = GROUND_Y;
+        const steps = 24;
+        const dy = (y1 - y0) / steps;
+        const pts = new Array(steps + 1);
+        let x = jump.dzX;
+
+        // Integrate backward from the DZ through all altitude wind layers
+        for (let i = steps; i >= 0; i--) {
+          const y = y0 + i * dy;
+          pts[i] = { y, cx: clamp(x, 140, WORLD_W - 140) };
+          if (i > 0) {
+            const yMid = y - dy * 0.5;
+            const w = getBaseLayerWind(jump, yMid);
+            x -= w * (dy / jump.baseVy) * 0.55;
+          }
+        }
+
+        const rawExitX = pts[0].cx;
+        state.exitOptimalX = clamp(rawExitX, 240, 680);
+        const shift = state.exitOptimalX - rawExitX;
+        if (Math.abs(shift) > 0.5) {
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            pts[i].cx = clamp(pts[i].cx + shift * Math.pow(1 - t, 2), 140, WORLD_W - 140);
+          }
+        }
+        pts[steps].cx = jump.dzX;
+        state.corridorPoints = pts;
+        state.corridorCtrlX = pts[Math.floor(steps * 0.5)].cx;
+      }
+
       function getCorridorBoundsAtY(y) {
         const y0 = PLANE_Y + 68;
         const y1 = GROUND_Y;
         const t = clamp((y - y0) / (y1 - y0), 0, 1);
-        // Quadratic Bezier center line from exitOptimalX -> corridorCtrlX -> dzX
-        const omt = 1 - t;
-        const cx = omt * omt * state.exitOptimalX + 2 * omt * t * state.corridorCtrlX + t * t * state.jump.dzX;
+        const pts = state.corridorPoints;
+        let cx;
+        if (pts && pts.length >= 2) {
+          const f = t * (pts.length - 1);
+          const i0 = Math.min(pts.length - 2, Math.floor(f));
+          const frac = f - i0;
+          cx = lerp(pts[i0].cx, pts[i0 + 1].cx, frac);
+        } else {
+          const omt = 1 - t;
+          cx = omt * omt * state.exitOptimalX + 2 * omt * t * state.corridorCtrlX + t * t * state.jump.dzX;
+        }
         const halfW = lerp(94, state.jump.dzRadius * 0.62, t);
         return { cx, halfW, t };
       }
@@ -1742,6 +1866,8 @@
         sound.ensureContext();
         state.jumpIdx = 0;
         state.totalScore = 0;
+        state.jumpStartScore = 0;
+        state.practiceMode = false;
         state.history = [];
         state.confetti = [];
         titleOverlay.classList.add("hidden");
@@ -1752,19 +1878,43 @@
         startJump(0);
       }
 
+      function startPracticeJump(idx) {
+        sound.ensureContext();
+        state.practiceMode = true;
+        wingsOverlay.classList.add("hidden");
+        summaryOverlay.classList.add("hidden");
+        pauseOverlay.classList.add("hidden");
+        state.paused = false;
+        startJump(idx);
+      }
+
+      function retryCurrentJump() {
+        if (state.mode !== "flyover" && state.mode !== "freefall" && state.mode !== "canopy" && state.mode !== "summary") {
+          return;
+        }
+        sound.ensureContext();
+        if (!state.practiceMode) {
+          if (state.mode === "summary" && state.history.length > 0 && state.history[state.history.length - 1].jumpId === state.jump.id) {
+            state.history.pop();
+          }
+          state.totalScore = state.jumpStartScore;
+        }
+        pauseOverlay.classList.add("hidden");
+        summaryOverlay.classList.add("hidden");
+        state.paused = false;
+        startJump(state.jumpIdx);
+      }
+
       function startJump(idx) {
         state.jumpIdx = idx;
         state.jump = JUMPS[idx];
         state.mode = "flyover";
         state.paused = false;
+        if (!state.practiceMode) {
+          state.jumpStartScore = state.totalScore;
+        }
 
-        state.exitOptimalX = computeOptimalExitX(state.jump);
-        const topWind = state.jump.layers[0].wind;
-        state.corridorCtrlX = clamp(
-          lerp(state.exitOptimalX, state.jump.dzX, 0.45) + topWind * 1.15,
-          170,
-          830
-        );
+        buildCorridorProfile(state.jump);
 
         state.plane = {
           x: -130,
@@ -2013,8 +2163,10 @@
         const supplyPoints = state.suppliesCollected * SUPPLY_BONUS;
         const jumpTotal = state.exitBonus + corridorPoints + supplyPoints + dzPoints + gradePoints;
 
-        state.totalScore += jumpTotal;
-        hudScore.textContent = state.totalScore.toLocaleString();
+        if (!state.practiceMode) {
+          state.totalScore += jumpTotal;
+          hudScore.textContent = state.totalScore.toLocaleString();
+        }
 
         j.landed = true;
         j.y = GROUND_Y;
@@ -2080,9 +2232,12 @@
           gradeLabel,
           gradePoints,
           jumpTotal,
+          distFt: Math.round(dist * 1.2),
           touchdownFps: Math.round(touchVy * 0.45)
         };
-        state.history.push(state.lastResult);
+        if (!state.practiceMode) {
+          state.history.push(state.lastResult);
+        }
       }
 
       function openSummaryScreen() {
@@ -2104,12 +2259,13 @@
 
         const rowsEl = document.getElementById("sumScoreRows");
         rowsEl.innerHTML = "";
+        const dzDetail = r.distFt <= 3 ? "DEAD CENTER" : `${r.distFt} ft from X`;
         const rows = [
           ["Door Exit", r.exitLabel, r.exitBonus],
           ["Glide Corridor", `${r.corridorPct}% inside`, r.corridorPoints],
           ["Supply Drops", `${r.suppliesCollected}/${r.suppliesTotal} collected`, r.supplyPoints],
-          ["Drop Zone", r.dzLabel, r.dzPoints],
-          ["Landing Fall", r.gradeLabel, r.gradePoints]
+          ["Drop Zone", `${r.dzLabel} · ${dzDetail}`, r.dzPoints],
+          ["Landing Fall", `${r.gradeLabel} · ${r.touchdownFps} ft/s`, r.gradePoints]
         ];
         for (const [label, detail, pts] of rows) {
           const div = document.createElement("div");
@@ -2147,7 +2303,9 @@
         document.getElementById("sumFlavor").textContent = flavor;
 
         const nextBtn = document.getElementById("btnNextJump");
-        if (state.jumpIdx + 1 < JUMPS.length) {
+        if (state.practiceMode) {
+          nextBtn.textContent = "BACK TO WINGS";
+        } else if (state.jumpIdx + 1 < JUMPS.length) {
           const upcoming = JUMPS[state.jumpIdx + 1];
           nextBtn.textContent = `JUMP ${upcoming.id}: ${upcoming.shortName.toUpperCase()}`;
         } else {
@@ -2157,14 +2315,18 @@
         summaryOverlay.classList.remove("hidden");
       }
 
-      function openWingsScreen() {
+      function openWingsScreen(reopen = false) {
         state.mode = "wings";
+        state.wingsUnlocked = true;
+        state.practiceMode = false;
         state.overlayCooldown = 0.45;
         clearHeldInputs();
         sound.setAmbience(0, 0, 420);
         summaryOverlay.classList.add("hidden");
         hud.classList.add("hidden");
-        sound.playWingsFanfare();
+        if (!reopen) {
+          sound.playWingsFanfare();
+        }
 
         const total = state.totalScore;
         let rank = "BASIC PARATROOPER · WINGS EARNED";
@@ -2180,8 +2342,15 @@
         const logEl = document.getElementById("wingsJumpLog");
         logEl.innerHTML = "";
         for (const h of state.history) {
-          const cell = document.createElement("div");
+          const cell = document.createElement("button");
+          cell.type = "button";
           cell.className = "jump-log-cell";
+          cell.title = `Practice Jump ${h.jumpId}: ${h.shortName}`;
+          cell.setAttribute("aria-label", `Practice Jump ${h.jumpId}: ${h.shortName}`);
+          cell.addEventListener("click", (e) => {
+            e.currentTarget.blur();
+            startPracticeJump(h.jumpId - 1);
+          });
           const jn = document.createElement("div");
           jn.className = "jnum";
           jn.textContent = `J${h.jumpId}`;
@@ -2265,8 +2434,16 @@
         state.time += dt;
 
         const jump = state.jump;
+        const wasGustActive = state.gustActive;
         state.gustValue = computeGust(jump, state.time);
         state.gustActive = Math.abs(state.gustValue) > jump.gustAmp * 0.68;
+        if (state.gustAudioCooldown > 0) {
+          state.gustAudioCooldown = Math.max(0, state.gustAudioCooldown - dt);
+        }
+        if (state.mode === "canopy" && state.gustActive && !wasGustActive && state.gustAudioCooldown <= 0) {
+          sound.playGustSwell();
+          state.gustAudioCooldown = 3.5;
+        }
 
         // Camera shake decay
         if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
@@ -2655,6 +2832,11 @@
         // 5. Ground, DZ Rings, Marker Panels, Windsock & Trees
         drawGroundAndDZ(theme, minX, maxX, maxY);
 
+        // 5b. Ground-proximity shadow & projected landing tick
+        if (state.jumper && !state.jumper.landed && (state.mode === "freefall" || state.mode === "canopy")) {
+          drawGroundGuides(theme);
+        }
+
         // 6. Supply Bundles on Mini-Parachutes
         drawSupplies(theme);
 
@@ -2980,6 +3162,51 @@
         ctx.textAlign = "center";
         ctx.fillStyle = theme.isNight ? "rgba(195,235,220,0.75)" : "rgba(255,255,255,0.82)";
         ctx.fillText("DROP ZONE", dzX, GROUND_Y + 34);
+        ctx.restore();
+      }
+
+      function drawGroundGuides(theme) {
+        const j = state.jumper;
+        const altFrac = clamp((GROUND_Y - j.y) / DROP_HEIGHT, 0, 1);
+        const rx = lerp(16, 46, altFrac);
+        const ry = lerp(4, 9, altFrac);
+        const alpha = lerp(0.42, 0.08, altFrac);
+
+        ctx.save();
+        ctx.fillStyle = theme.isNight
+          ? `rgba(0, 8, 18, ${(alpha * 1.15).toFixed(2)})`
+          : `rgba(18, 42, 20, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(j.x, GROUND_Y + 3, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (state.mode === "canopy") {
+          const tRem = clamp((GROUND_Y - j.y) / Math.max(14, j.vy), 0, 12);
+          const projX = clamp(j.x + j.vx * Math.min(tRem, 3.2), 20, WORLD_W - 20);
+          const dist = Math.abs(projX - state.jump.dzX);
+          const col = dist <= state.jump.bullseyeRadius
+            ? "#59ff9c"
+            : (dist <= state.jump.dzRadius ? "#ffd84d" : "#ff9b8a");
+
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 0.72;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 5]);
+          ctx.beginPath();
+          ctx.moveTo(projX, GROUND_Y - 38);
+          ctx.lineTo(projX, GROUND_Y - 8);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.92;
+          ctx.beginPath();
+          ctx.moveTo(projX, GROUND_Y - 2);
+          ctx.lineTo(projX - 6, GROUND_Y - 12);
+          ctx.lineTo(projX + 6, GROUND_Y - 12);
+          ctx.closePath();
+          ctx.fill();
+        }
         ctx.restore();
       }
 
@@ -3644,6 +3871,9 @@
         sound.ensureContext();
         const muted = sound.toggleMute();
         btnMute.textContent = muted ? "🔇" : "🔊";
+        btnMute.classList.toggle("muted", muted);
+        btnMute.setAttribute("aria-pressed", muted ? "true" : "false");
+        btnMute.title = muted ? "Sound Muted (M)" : "Toggle Sound (M)";
       }
 
       function pollGamepad() {
@@ -3728,6 +3958,12 @@
           if (!e.repeat) togglePause();
           return;
         }
+        if (e.code === "KeyR") {
+          if (!e.repeat && (state.mode === "flyover" || state.mode === "freefall" || state.mode === "canopy" || state.mode === "summary")) {
+            retryCurrentJump();
+          }
+          return;
+        }
 
         if (state.mode === "title") {
           if (!e.repeat && (e.code === "Space" || e.code === "Enter")) {
@@ -3786,17 +4022,21 @@
 
       function advanceFromSummary() {
         sound.ensureContext();
-        if (state.jumpIdx + 1 < JUMPS.length) {
+        if (state.practiceMode) {
+          openWingsScreen(true);
+        } else if (state.jumpIdx + 1 < JUMPS.length) {
           startJump(state.jumpIdx + 1);
         } else {
-          openWingsScreen();
+          openWingsScreen(false);
         }
       }
 
       document.getElementById("btnStart").addEventListener("click", (e) => { e.currentTarget.blur(); startMission(); });
       document.getElementById("btnNextJump").addEventListener("click", (e) => { e.currentTarget.blur(); advanceFromSummary(); });
+      document.getElementById("btnSummaryRetry").addEventListener("click", (e) => { e.currentTarget.blur(); retryCurrentJump(); });
       document.getElementById("btnPlayAgain").addEventListener("click", (e) => { e.currentTarget.blur(); startMission(); });
       document.getElementById("btnResume").addEventListener("click", (e) => { e.currentTarget.blur(); togglePause(); });
+      document.getElementById("btnRetryJump").addEventListener("click", (e) => { e.currentTarget.blur(); retryCurrentJump(); });
       document.getElementById("btnRestartMission").addEventListener("click", (e) => { e.currentTarget.blur(); startMission(); });
       btnMute.addEventListener("click", (e) => { e.currentTarget.blur(); toggleMuteUI(); });
       btnPause.addEventListener("click", (e) => { e.currentTarget.blur(); togglePause(); });
